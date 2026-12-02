@@ -11,6 +11,8 @@ Ziel: **https://devsven.de/Key/ThinkKiraSX** → Key-Ordner `SUBPAGES/keylink/Th
 Test: `https://devsven.de/_scripts/php/keylink/thinkkirasx/firmware.php?asset=manifest.json` liefert JSON mit der Version
 (erst nach dem ersten Release).
 
+Upload nur über die Sitzung „DevSven Page“ und mit Svens Freigabe.
+
 Nötig: HTTPS, PHP mit cURL und ausgehendem HTTPS zu github.com.
 
 ## 2. Karten im Key-Ordner `SUBPAGES/keylink/ThinkKiraSX/`
