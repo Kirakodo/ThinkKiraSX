@@ -2,7 +2,7 @@
 
 Eigene Firmware für das **LoRa V4 Kit** (SX1262 + ESP32-S3).
 
-> **Stand: v0.0.0 (Start).**
+> **Stand: v0.1.0 (Start).**
 
 Versionen: `0.<Phase>.<Fix>`. 1.0.0 kommt, wenn alle Phasen fertig sind.
 
