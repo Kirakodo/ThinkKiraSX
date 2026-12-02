@@ -1,0 +1,93 @@
+# ThinkKiraSX: Release bauen, sobald ein Tag v* gepusht wird (z. B. v0.1.0).
+# Hängt Firmware, manifest.json (Web-Flasher) und Web-Dateien an das Release.
+name: ThinkKira Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag, z. B. v0.1.0"
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  PIO_ENV: thinkkira_sx
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Version in README und Firmware prüfen
+        run: |
+          V="${TAG#v}"
+          grep -q "THINKKIRA_VERSION \"$V\"" src/custom/features.h || { echo "::error::src/custom/features.h hat nicht Version $V"; exit 1; }
+          grep -q "^> \*\*Stand: v$V " README.md || { echo "::error::README-Titel steht nicht auf Stand: v$V"; exit 1; }
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.platformio/.cache
+          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
+      - name: PlatformIO installieren
+        run: pip install platformio
+      - name: Firmware bauen
+        run: pio run -e "$PIO_ENV"
+      - uses: actions/setup-node@v4
+        if: hashFiles('web/config/package.json') != ''
+        with:
+          node-version: "22"
+      - name: Web-Dateien bauen
+        if: hashFiles('web/config/package.json') != ''
+        run: cd web/config && npm ci --ignore-scripts && npm run build
+      - name: Release-Dateien zusammenstellen
+        run: |
+          mkdir -p dist
+          B=.pio/build/$PIO_ENV
+          FACTORY=$(ls $B/*.factory.bin 2>/dev/null | head -1)
+          APP=$(ls $B/firmware*.bin | grep -v factory | head -1)
+          cp "${FACTORY:-$APP}" dist/thinkkira-sx.factory.bin
+          cp "$APP" dist/thinkkira-sx.bin
+          VERSION="${TAG#v}"
+          ERASE=$(grep -q '^#define THINKKIRA_ERASE_REQUIRED 1' src/custom/features.h && echo true || echo false)
+          cat > dist/manifest.json <<JSON
+          {
+            "name": "ThinkKira (LoRa V4 SX1262)",
+            "version": "${VERSION}",
+            "new_install_prompt_erase": true,
+            "erase_required": ${ERASE},
+            "builds": [
+              {
+                "chipFamily": "ESP32-S3",
+                "parts": [{ "path": "firmware.php?asset=thinkkira-sx.factory.bin", "offset": 0 }]
+              }
+            ]
+          }
+          JSON
+          # fertige Web-Dateien (falls vorhanden) mit anhängen
+          for f in web/config/dist/thinkkira-*.js web/config/dist/thinkkira-*.css web/config/dist/thinkkira-*.html; do
+            [ -f "$f" ] && cp "$f" dist/
+          done
+          [ -d web ] && (cd web && zip -r ../dist/thinkkira-sx-web.zip . -x "*/node_modules/*")
+          ls -la dist
+      - name: GitHub-Release anlegen
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # erst als Entwurf mit allen Dateien, dann veröffentlichen: die Webseite sieht nie ein „neuestes“ Release ohne Dateien
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" --draft --title "ThinkKira SX $TAG" --generate-notes
+            gh release upload "$TAG" dist/* --clobber
+            gh release edit "$TAG" --draft=false --latest
+          fi

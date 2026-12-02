@@ -1,0 +1,40 @@
+# Einbau in devsven.de
+
+Ziel: **https://devsven.de/Key/ThinkKiraSX** → Key-Ordner `SUBPAGES/keylink/ThinkKiraSX/`.
+
+## 1. firmware.php hochladen (einmalig, und nur wenn sie sich ändert)
+
+| Datei im Repo | Wohin auf dem Server |
+|---|---|
+| `web/flash/firmware.php` | `/_scripts/php/keylink/thinkkirasx/firmware.php` |
+
+Test: `https://devsven.de/_scripts/php/keylink/thinkkirasx/firmware.php?asset=manifest.json` liefert JSON mit der Version
+(erst nach dem ersten Release).
+
+Nötig: HTTPS, PHP mit cURL und ausgehendem HTTPS zu github.com.
+
+## 2. Karten im Key-Ordner `SUBPAGES/keylink/ThinkKiraSX/`
+
+**`Loader.php`**
+```html
+<link rel="stylesheet" href="/_scripts/php/keylink/thinkkirasx/firmware.php?asset=thinkkira-loader.css">
+<div id="tk-loader" data-firmware="/_scripts/php/keylink/thinkkirasx/firmware.php"></div>
+<script type="module" src="/_scripts/php/keylink/thinkkirasx/firmware.php?asset=thinkkira-loader.js"></script>
+```
+
+**`Konfigurator.php`**
+```html
+<link rel="stylesheet" href="/_scripts/php/keylink/thinkkirasx/firmware.php?asset=thinkkira-config.css">
+<div id="tk-config"></div>
+<script type="module" src="/_scripts/php/keylink/thinkkirasx/firmware.php?asset=thinkkira-config.js"></script>
+```
+
+## Erlaubte Dateien in `firmware.php`
+`?asset=` `manifest.json` · `thinkkira-sx.factory.bin` · `thinkkira-sx.bin` · `thinkkira-loader.js` · `thinkkira-loader.css` · `thinkkira-config.js` · `thinkkira-config.css`
+
+## Updates
+Alles kommt aus `https://github.com/Kirakodo/ThinkKiraSX/releases/latest`. Neues Release = Seite aktuell, auf dem Server ist nichts zu tun.
+Nur wenn sich `firmware.php` selbst ändert, muss sie neu hochgeladen werden.
+
+## Design
+Kein eigenes Design: nur Bootstrap-5-Klassen und Font-Awesome-Symbole (`fas`) von der einbettenden Seite. CSS-Klassen beginnen mit `tk-`.

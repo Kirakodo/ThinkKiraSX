@@ -1,0 +1,46 @@
+# ThinkKiraSX: baut die Firmware bei jedem Push auf main und jedem PR.
+name: ThinkKira Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  PIO_ENV: thinkkira_sx
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Gibt es schon Firmware?
+        id: check
+        run: |
+          if [ -f platformio.ini ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "::notice::Noch keine platformio.ini, Build übersprungen"; fi
+      - uses: actions/setup-python@v5
+        if: steps.check.outputs.ok == 'true'
+        with:
+          python-version: "3.13"
+      - uses: actions/cache@v4
+        if: steps.check.outputs.ok == 'true'
+        with:
+          path: ~/.platformio/.cache
+          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
+      - name: PlatformIO installieren
+        if: steps.check.outputs.ok == 'true'
+        run: pip install platformio
+      - name: Firmware bauen
+        if: steps.check.outputs.ok == 'true'
+        run: pio run -e "$PIO_ENV"
+      - name: Firmware als Artefakt
+        if: steps.check.outputs.ok == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: thinkkira-sx-firmware
+          path: |
+            .pio/build/${{ env.PIO_ENV }}/firmware*.bin
+          if-no-files-found: warn
