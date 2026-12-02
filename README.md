@@ -8,6 +8,8 @@ Versionen: `0.<Phase>.<Fix>`. 1.0.0 kommt, wenn alles stabil ist.
 
 ## Hardware
 
+![Skizze Heltec WiFi LoRa 32 V4](images/board.svg)
+
 | Teil | Wert |
 |---|---|
 | MCU | ESP32-S3R2, 240 MHz, WLAN, Bluetooth 5 |
@@ -36,6 +38,12 @@ Vorbild ist [ThinkKiraM5](https://github.com/Kirakodo/ThinkKiraM5), angepasst an
 - **WLAN:** merkt sich mehrere Netze und verbindet sich automatisch.
 - **Update per WLAN:** Gerät prüft selbst auf neue Releases und aktualisiert sich. Schlägt ein Update fehl, läuft die alte Version weiter.
 - **Webseite:** Loader (installieren, ältere Versionen), Konfigurator per USB, Bluetooth oder WLAN.
+So könnte die Anzeige aussehen (Entwürfe):
+
+| Startseite | Nachrichten | SOS |
+|---|---|---|
+| ![Startseite](images/screen-start.svg) | ![Nachrichten](images/screen-messages.svg) | ![SOS](images/screen-sos.svg) |
+
 - **USB-Befehle:** `kira help`, `kira info`, `kira reboot`.
 
 ## Stand der Firmware
@@ -48,6 +56,8 @@ Vorbild ist [ThinkKiraM5](https://github.com/Kirakodo/ThinkKiraM5), angepasst an
 | Alle Funktionen oben | geplant |
 
 ## Installieren
+
+![Weg der Firmware: GitHub Release → devsven.de → Gerät, Updates per WLAN](images/update-weg.svg)
 
 Noch kein Release. Sobald es eins gibt:
 
@@ -65,4 +75,4 @@ Kompiliert wird über GitHub Actions (Workflow „ThinkKira Build“) bei jedem 
 
 ## Lizenz
 
-GPL-3.0.
+GPL-3.0. Die Grafiken in `images/` sind selbst erstellt.

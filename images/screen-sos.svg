@@ -1,0 +1,11 @@
+<svg xml:space="preserve" xmlns="http://www.w3.org/2000/svg" width="432" height="268" viewBox="0 0 432 268">
+<rect x="0" y="0" width="432" height="240" rx="14" fill="#1b1f24"/>
+<rect x="24" y="24" width="384" height="192" fill="#02060a"/>
+<rect x="24" y="30" width="384" height="27" fill="#9fe7ff"/>
+<text x="26" y="48" font-size="24" fill="#02060a" font-family="DejaVu Sans Mono, Consolas, monospace">!! SOS !!</text>
+<text x="32" y="96" font-size="30" fill="#9fe7ff" font-family="DejaVu Sans Mono, Consolas, monospace">SOS gesendet</text>
+<text x="32" y="138" font-size="21" fill="#9fe7ff" font-family="DejaVu Sans Mono, Consolas, monospace">Funk alle 30 s</text>
+<text x="32" y="168" font-size="21" fill="#9fe7ff" font-family="DejaVu Sans Mono, Consolas, monospace">Live-Standort: an</text>
+<text x="32" y="204" font-size="21" fill="#9fe7ff" font-family="DejaVu Sans Mono, Consolas, monospace">Taste lang = Ende</text>
+<text x="216.0" y="260" text-anchor="middle" font-size="15" fill="#57606a" font-family="Segoe UI, DejaVu Sans, Arial, sans-serif">SOS (Entwurf)</text>
+</svg>
