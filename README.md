@@ -8,7 +8,7 @@ Versionen: `0.<Phase>.<Fix>`. 1.0.0 kommt, wenn alles stabil ist.
 
 ## Hardware
 
-![Skizze Heltec WiFi LoRa 32 V4](images/board.svg)
+![Skizze Heltec WiFi LoRa 32 V4](https://raw.githubusercontent.com/Kirakodo/ThinkKiraSX/main/images/board.png)
 
 | Teil | Wert |
 |---|---|
@@ -42,7 +42,7 @@ So könnte die Anzeige aussehen (Entwürfe):
 
 | Startseite | Nachrichten | SOS |
 |---|---|---|
-| ![Startseite](images/screen-start.svg) | ![Nachrichten](images/screen-messages.svg) | ![SOS](images/screen-sos.svg) |
+| ![Startseite](https://raw.githubusercontent.com/Kirakodo/ThinkKiraSX/main/images/screen-start.png) | ![Nachrichten](https://raw.githubusercontent.com/Kirakodo/ThinkKiraSX/main/images/screen-messages.png) | ![SOS](https://raw.githubusercontent.com/Kirakodo/ThinkKiraSX/main/images/screen-sos.png) |
 
 - **USB-Befehle:** `kira help`, `kira info`, `kira reboot`.
 
@@ -57,7 +57,7 @@ So könnte die Anzeige aussehen (Entwürfe):
 
 ## Installieren
 
-![Weg der Firmware: GitHub Release → devsven.de → Gerät, Updates per WLAN](images/update-weg.svg)
+![Weg der Firmware: GitHub Release → devsven.de → Gerät, Updates per WLAN](https://raw.githubusercontent.com/Kirakodo/ThinkKiraSX/main/images/update-weg.png)
 
 Noch kein Release. Sobald es eins gibt:
 
