@@ -225,7 +225,7 @@ static void buildSeq()
     if (!nSeq)
         seq[nSeq++] = P_STATUS;
 }
-static bool enabled(int p)
+static bool pageOn(int p)
 {
     for (int i = 0; i < nSeq; i++)
         if (seq[i] == p)
@@ -249,7 +249,7 @@ static int scroll = 0;
 static void designChanged()
 {
     buildSeq();
-    if (!enabled(page))
+    if (!pageOn(page))
         page = seq[0];
     quickMode = false;
     lastDraw = 0;
@@ -662,7 +662,7 @@ class OledThread : public concurrency::OSThread
                 lastMsgAt = m.atMs;
                 wake();
                 quickMode = false;
-                if (enabled(P_MSGS))
+                if (pageOn(P_MSGS))
                     page = P_MSGS;
                 lastDraw = 0;
             }
