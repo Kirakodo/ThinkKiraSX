@@ -62,25 +62,33 @@ Meshnology legt keine Anleitung bei. Die Schritte unten passen zu den Teilen im 
 
 **Im Kit:**
 
-| Teil | Wofür |
-|---|---|
-| Schwarzer Rahmen mit Board und SMA-Buchse | Vorderteil, Display und Tasten |
-| Grüne Schale | Rückseite, nimmt den Akku auf |
-| Schwarzer Deckel mit Rillen | Abdeckung (siehe Schritt 5) |
-| Akku 3,7 V, 3000 mAh, mit Stecker | Stromversorgung |
-| Schaumstoffpolster | hält den Akku fest, schützt das Board |
-| 3 Schrauben + 3 Ringe, Schraubendreher | Gehäuse verschrauben |
-| Antenne 868 MHz (SMA) | LoRa-Funk |
-| Kabel und kleine Antenne in der Heltec-Box, Stiftleisten | **nicht nötig** (Reserve, Stiftleisten nur zum Löten) |
+![Teile des Kits, nummeriert](images/kit-teile.jpg)
+
+| Nr. | Teil | Wofür |
+|---|---|---|
+| 1 | Schwarzer Rahmen mit Board und SMA-Buchse | Vorderteil, Display und Tasten |
+| 2 | Grüne Schale | Rückseite, nimmt den Akku auf |
+| 3 | Schwarzer Deckel mit Rillen | Abdeckung (siehe Schritt 5) |
+| 4 | Akku 3,7 V, 3000 mAh, mit Stecker | Stromversorgung |
+| 5 | Schaumstoffpolster | hält den Akku fest, schützt das Board |
+| 6, 7 | 3 Schrauben + 3 Ringe | Gehäuse verschrauben |
+| 8 | Schraubendreher | Werkzeug |
+| 9 | Antenne 868 MHz (SMA) | LoRa-Funk |
+| 10, 11 | Kabel und kleine Antenne in der Heltec-Box, Stiftleisten | **nicht nötig** (Reserve, Stiftleisten nur zum Löten) |
 
 > ⚠️ **Nie ohne LoRa-Antenne einschalten.** Senden ohne Antenne kann den Funkteil (bis 28 dBm) sofort zerstören.
 > Deshalb die Antenne **zuerst** aufschrauben und erst dann den Akku einstecken oder USB anschließen.
 
+![Schritt 1: Antenne zuerst](images/zusammenbau-antenne.png)
+
 1. **Antenne aufschrauben:** Die 868-MHz-Antenne auf die SMA-Buchse am schwarzen Rahmen schrauben, nur handfest.
 2. **Kabel prüfen:** Das dünne Antennenkabel innen muss fest auf dem kleinen Stecker am Board sitzen und darf
    nicht geknickt sein. Nicht daran ziehen.
+
+   ![Schritt 3: Akku anstecken](images/zusammenbau-akku.png)
+
 3. **Akku anstecken:** Akkustecker in die 2-polige Akku-Buchse auf der Rückseite des Boards stecken
-   (kleine weiße Buchse, „BAT“). Vorher prüfen: rotes Kabel = Plus, passend zur Markierung am Board.
+   (kleine weiße Buchse). Vorher prüfen: rotes Kabel = Plus, passend zur Markierung am Board.
    Im Zweifel nicht einstecken. Das Display kann jetzt kurz angehen, das ist normal.
 4. **Akku einlegen:** Akku mit der Beschriftung nach unten in die grüne Schale legen, Kabel zur Board-Seite.
    Das Schaumstoffpolster zwischen Akku und Board legen. Kabel so führen, dass nichts eingeklemmt wird.
@@ -112,4 +120,4 @@ Kompiliert wird über GitHub Actions (Workflow „ThinkKira Build“) bei jedem 
 
 ## Lizenz
 
-GPL-3.0. Die Grafiken in `images/` sind selbst erstellt.
+GPL-3.0. Die Grafiken in `images/` sind selbst erstellt, `kit-teile.jpg` ist ein eigenes Foto.

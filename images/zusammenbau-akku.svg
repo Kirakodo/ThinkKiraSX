@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="260" viewBox="0 0 760 260" font-family="DejaVu Sans, Arial, sans-serif">
+<rect width="760" height="260" fill="#fff"/>
+<text x="20" y="32" font-size="18" font-weight="700" fill="#24292f">Schritt 3: Akku anstecken (Rückseite des Boards)</text>
+<rect x="30" y="70" width="330" height="150" rx="8" fill="#1f6f5c"/>
+<text x="195" y="150" text-anchor="middle" font-size="14" fill="#cfe">Board-Rückseite</text>
+<rect x="300" y="160" width="44" height="30" rx="3" fill="#f6f6f6" stroke="#333"/>
+<text x="322" y="210" text-anchor="middle" font-size="11" fill="#fff">Akku-Buchse</text>
+<text x="308" y="152" font-size="16" font-weight="700" fill="#ff8080">+</text><text x="330" y="152" font-size="16" font-weight="700" fill="#ddd">−</text>
+<rect x="470" y="110" width="250" height="110" rx="10" fill="#e9f5c9" stroke="#57606a"/>
+<text x="595" y="170" text-anchor="middle" font-size="15" fill="#24292f">Akku 3,7 V · 3000 mAh</text>
+<path d="M470,150 C420,150 420,175 352,175" fill="none" stroke="#cf222e" stroke-width="4"/>
+<path d="M470,162 C430,162 430,182 352,182" fill="none" stroke="#111" stroke-width="4"/>
+<text x="405" y="135" font-size="12" fill="#cf222e">rot = +</text>
+<text x="405" y="205" font-size="12" fill="#111">schwarz = −</text>
+<text x="20" y="248" font-size="12" fill="#57606a">Stecker gerade einstecken, nicht verkanten. Rot muss zur Markierung „+“ am Board passen. Im Zweifel nicht einstecken.</text>
+</svg>
