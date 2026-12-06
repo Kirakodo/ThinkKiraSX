@@ -24,6 +24,18 @@
 namespace ThinkKira
 {
 
+#if MESHTASTIC_EXCLUDE_GPS
+// SX ohne GPS: die Abfragen aus GPS.cpp gibt es dann nicht
+bool gpsSearching()
+{
+    return false;
+}
+uint32_t gpsNextSearchMs()
+{
+    return 0;
+}
+#endif
+
 #if CUSTOM_FEATURE_SERIAL_CONSOLE
 
 static char line[420]; // lang genug für „kira design D|…“
