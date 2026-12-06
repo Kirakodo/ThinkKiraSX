@@ -33,7 +33,14 @@ Test mit Token: `…/firmware.php?releases` liefert `[]` oder eine Liste (nicht 
 <script type="module" src="/_scripts/php/keylink/thinkkirasx/firmware.php?asset=thinkkira-loader.js"></script>
 ```
 
-Reiter im Key-Ordner: **Beschreibung** (README), **Loader**, **Designer**. Übersicht und Konfigurator gibt es nicht (Konfigurator kommt erst, wenn die Firmware ihn braucht).
+**`Konfigurator.php`** (Gerät per USB: Infos, Name, Sendeleistung, Bildschirm, Nachrichten, Knoten, Neustart)
+```html
+<link rel="stylesheet" href="/_scripts/php/keylink/thinkkirasx/firmware.php?asset=thinkkira-config.css">
+<div id="tk-config"></div>
+<script type="module" src="/_scripts/php/keylink/thinkkirasx/firmware.php?asset=thinkkira-config.js"></script>
+```
+
+Reiter im Key-Ordner: **Beschreibung** (README), **Loader**, **Konfigurator**, **Designer**. Keine Übersicht.
 
 **`Designer.php`** (Oberfläche des Bildschirms gestalten, geht auch ohne Gerät; mit Gerät per USB laden/übertragen)
 ```html

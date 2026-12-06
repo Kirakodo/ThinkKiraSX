@@ -67,6 +67,7 @@ static void printHelp() {
   Serial.println("  name <name>       Gerätename (max. 16 Zeichen)");
   Serial.println("  power <dBm>       Sendeleistung 0..27");
   Serial.println("  screen <s>        Bildschirm aus nach s Sekunden (0 = nie)");
+  Serial.println("  cfg               alles maschinenlesbar (für den Konfigurator)");
   Serial.println("  design            Design ausgeben (für den Designer)");
   Serial.println("  design D|…        Design setzen, design reset = Standard");
   Serial.println("  factory           Einstellungen zurücksetzen");
@@ -109,7 +110,7 @@ static void command(String line) {
                     n->hops, n->battery);
     }
   } else if (cmd == "name") {
-    if (!arg.length() || arg.length() > 16) Serial.println("name <1..16 Zeichen>");
+    if (!arg.length() || arg.length() > 16 || arg.indexOf('|') >= 0) Serial.println("E|name: 1..16 Zeichen, ohne |");
     else {
       strncpy(settings::cfg.name, arg.c_str(), sizeof(settings::cfg.name) - 1);
       settings::cfg.name[sizeof(settings::cfg.name) - 1] = 0;
@@ -133,6 +134,25 @@ static void command(String line) {
       settings::save();
       Serial.printf("Bildschirm aus nach %d s\n", s);
     }
+  } else if (cmd == "cfg") {
+    // maschinenlesbar für den Konfigurator auf devsven.de
+    Serial.printf("V|%s\n", THINKKIRA_VERSION);
+    Serial.printf("I|%08lx|%s|%d|%.3f|%d|%.2f|%lu|%lu|%.2f|%d|%lu\n", (unsigned long)myId,
+                  fem::type() == fem::GC1109 ? "V4.2" : "V4.3", net::ok() ? 1 : 0, net::FREQ_MHZ, net::powerDbm(),
+                  net::dutyPercent(), (unsigned long)net::txCount(), (unsigned long)net::rxCount(), power::volts(),
+                  power::percent(), (unsigned long)(millis() / 1000));
+    Serial.printf("C|%s|%d|%u\n", settings::cfg.name, settings::cfg.txDbm, settings::cfg.screenSec);
+    for (size_t i = 0; i < net::nodeCount(); i++) {
+      const net::Node *n = net::node(i);
+      Serial.printf("N|%08lx|%lu|%d|%.1f|%u|%d|%s\n", (unsigned long)n->id,
+                    (unsigned long)((millis() - n->lastHeard) / 1000), n->rssi, n->snr, n->hops, n->battery, n->name);
+    }
+    for (size_t i = net::msgCount(); i-- > 0;) {
+      const net::Msg *m = net::msg(i);
+      Serial.printf("M|%lu|%d|%s|%s\n", (unsigned long)((millis() - m->time) / 1000), m->mine ? 1 : 0,
+                    m->mine ? settings::cfg.name : net::nameOf(m->from), m->text);
+    }
+    Serial.println("Z|");
   } else if (cmd == "design") {
     if (arg == "reset") settings::resetDesign();
     else if (arg.length() && !settings::setDesign(arg.c_str())) {

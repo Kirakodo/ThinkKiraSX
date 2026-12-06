@@ -11,6 +11,7 @@ Eigene Firmware für das **LoRa V4 Kit** (Meshnology, = Heltec WiFi LoRa 32 V4, 
 - **Knoten:** Liste mit Name, Signal und Akku der anderen Geräte.
 - **Anzeige:** Start, Nachrichten, Knoten, Status. Im **Designer** anpassbar.
 - **Akku:** Spannung und Prozent.
+- **Webseite:** Loader, Konfigurator (per USB) und Designer auf devsven.de.
 
 ## Bedienung (Taste PRG)
 
