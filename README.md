@@ -2,7 +2,7 @@
 
 Eigene Firmware für das **ESP32 LoRa V4 Kit** (Meshnology) = **Heltec WiFi LoRa 32 V4** mit SX1262 und ESP32-S3.
 
-> **Stand: v0.1.0 (in Entwicklung).** Erste Firmware: Kira-Funk (Nachrichten, Knoten), OLED-Oberfläche, Bedienung mit PRG, Akku, USB-Befehle.
+> **Stand: v0.1.0 (6.12.2026, erste Testversion).** Erste Firmware: Kira-Funk (Nachrichten, Knoten), OLED-Oberfläche, Bedienung mit PRG, Akku, USB-Befehle.
 
 Versionen: `0.<Phase>.<Fix>`. 1.0.0 kommt, wenn alles stabil ist.
 
@@ -52,7 +52,7 @@ So könnte die Anzeige aussehen (Entwürfe):
 |---|---|
 | Build über GitHub Actions (inkl. `factory.bin`) | fertig |
 | Release-Ablauf (Tag `v*` → Release mit Firmware + `manifest.json`) | fertig |
-| Loader auf devsven.de (Installieren, ältere Versionen, `firmware.php` mit Token fürs private Repo) | fertig, braucht erstes Release |
+| Loader auf devsven.de (Installieren, ältere Versionen, `firmware.php` mit Token fürs private Repo) | fertig |
 | Front-End V4.2/V4.3 erkennen und schalten, Sendeleistung umrechnen | 0.1.0 |
 | Kira-Funk: 869,525 MHz, SF11, BW 250 kHz, max. 27 dBm, Duty Cycle 10 %/h | 0.1.0 |
 | Nachrichten an alle, Schnellantworten, Weiterleiten über bis zu 3 Geräte | 0.1.0 |
@@ -127,8 +127,6 @@ Tasten: **PRG** halten + **RST** kurz drücken = Download-Modus (siehe „Instal
 ## Installieren
 
 ![Weg der Firmware: GitHub Release → devsven.de → Gerät, Updates per WLAN](images/update-weg.png)
-
-Noch kein Release. Sobald es eins gibt:
 
 1. In Chrome oder Edge am PC **https://devsven.de/Key/ThinkKiraSX** öffnen → **Loader**.
 2. Gerät per USB-C anschließen.
