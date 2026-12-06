@@ -2,7 +2,7 @@
 
 Eigene Firmware für das **ESP32 LoRa V4 Kit** (Meshnology) = **Heltec WiFi LoRa 32 V4** mit SX1262 und ESP32-S3.
 
-> **Stand: v0.1.0 (6.12.2026, erste Testversion).** Erste Firmware: Kira-Funk (Nachrichten, Knoten), OLED-Oberfläche, Bedienung mit PRG, Akku, USB-Befehle.
+> **Stand: v0.1.1 (6.12.2026).** Kira-Funk (Nachrichten, Knoten), OLED-Oberfläche, Bedienung mit PRG, Akku, USB-Befehle, Designer.
 
 Versionen: `0.<Phase>.<Fix>`. 1.0.0 kommt, wenn alles stabil ist.
 
@@ -61,7 +61,7 @@ So könnte die Anzeige aussehen (Entwürfe):
 | Taste PRG: kurz = weiter, lang = Aktion, 3,5 s halten = aus | 0.1.0 |
 | Akku in Volt und Prozent | 0.1.0 |
 | USB-Befehle (`kira help`, `info`, `send`, `nodes`, `msgs`, `name`, `power`, `screen`, `reboot`, `off`) | 0.1.0 |
-| Designer auf devsven.de: Seiten (Reihenfolge, an/aus), Startseite, Statuszeile, Schnellantworten, Vorschau, per USB aufs Gerät (`kira design`) | in main (kommt mit dem nächsten Release) |
+| Designer auf devsven.de: Seiten (Reihenfolge, an/aus), Startseite, Statuszeile, Schnellantworten, Vorschau, per USB aufs Gerät (`kira design`) | 0.1.1 |
 | Verschlüsselung, Direktnachrichten, WLAN, Update per WLAN, Bluetooth, GNSS, SOS, Energieprofile, Meshtastic | geplant |
 
 ### Bedienung (0.1.0)
