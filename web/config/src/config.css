@@ -1,3 +1,0 @@
-/* ThinkKiraSX Konfigurator – nur Ergänzungen, Design kommt von Bootstrap 5 der Seite */
-.tk-config .tk-kv td:first-child { color: var(--bs-secondary-color, #6c757d); width: 40%; }
-.tk-config .tk-msgs { max-height: 16rem; overflow-y: auto; }

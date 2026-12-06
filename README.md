@@ -6,27 +6,24 @@ Eigene Firmware für das **LoRa V4 Kit** (Meshnology, = Heltec WiFi LoRa 32 V4, 
 
 ## Funktionen
 
-- **Funk:** eigenes Netz (Kira-Funk), 869,525 MHz, bis 27 dBm, EU-Grenzen werden eingehalten.
-- **Nachrichten:** an alle senden und empfangen, Schnellantworten, Weiterleiten über andere Geräte.
-- **Knoten:** Liste mit Name, Signal und Akku der anderen Geräte.
-- **Anzeige:** Start, Nachrichten, Knoten, Status. Im **Designer** anpassbar.
-- **Akku:** Spannung und Prozent.
-- **Webseite:** Loader, Konfigurator (per USB) und Designer auf devsven.de.
+Ab 0.2.0 basiert ThinkKiraSX auf dem Code von [ThinkKiraM5](https://github.com/Kirakodo/ThinkKiraM5) (Meshtastic-Fork) und funkt mit den M5-Geräten.
+
+- **Funk:** Kira-Funk (wie beim M5) oder Meshtastic, umschaltbar. Bis 27 dBm, EU-Grenzen werden eingehalten.
+- **Nachrichten und Knoten:** wie Meshtastic, Anzeige auf dem OLED.
+- **WLAN:** merkt sich Netze, Konfigurator auch per WLAN oder Bluetooth.
+- **Webseite:** Loader und Konfigurator auf devsven.de.
+- **Geplant:** Rollen Repeater / Gateway / Handgerät, Update per WLAN, eigene OLED-Oberfläche mit Designer.
 
 ## Bedienung (Taste PRG)
 
-| Drücken | Wirkung |
-|---|---|
-| kurz | nächste Seite |
-| lang (ca. 1 s) | Start/Status: Ping senden · Nachrichten: Schnellantwort wählen und senden |
-| 3,5 s halten | ausschalten (PRG drücken = an) |
+Wie die Meshtastic-Oberfläche: kurz = nächste Seite, lang = Menü.
 
 ## Installieren
 
 > ⚠️ Zuerst die LoRa-Antenne aufschrauben. Nie ohne Antenne einschalten.
 
 1. In Chrome oder Edge **https://devsven.de/Key/ThinkKiraSX** öffnen → **Loader**.
-2. Gerät per USB-C anschließen, „Installieren / Aktualisieren“ klicken.
+2. Gerät per USB-C anschließen, „Installieren / Aktualisieren“ klicken. Von 0.1.x auf 0.2.0 wird das Gerät einmal komplett gelöscht (hakt der Loader selbst an).
 3. Wird es nicht gefunden: **PRG** halten, **RST** kurz drücken, noch einmal versuchen.
 
 ## Mehr
