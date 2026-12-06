@@ -1,5 +1,6 @@
 // Einstellungen, dauerhaft im Flash (NVS).
 #pragma once
+#include <stddef.h>
 #include <stdint.h>
 
 namespace settings {
