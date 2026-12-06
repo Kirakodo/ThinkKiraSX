@@ -57,38 +57,40 @@ So könnte die Anzeige aussehen (Entwürfe):
 
 ## Zusammenbau
 
-Das Kit kommt in Einzelteilen. Die Schritte folgen der Gehäuse-Anleitung von Heltec (WiFi LoRa 32 V4 Shell Kit).
-Meshnology legt keine eigene Anleitung bei. Weicht dein Gehäuse ab, gilt die Reihenfolge sinngemäß.
+Das Kit kommt in Einzelteilen. Das Board sitzt schon im schwarzen Rahmen, das Antennenkabel ist schon an der SMA-Buchse.
+Meshnology legt keine Anleitung bei. Die Schritte unten passen zu den Teilen im Kit (Stand Dezember 2026).
 
-**Teile:** Board, Gehäuse (Ober- und Unterteil, Bodenplatte, Tasten), Akku 3000 mAh mit SH1.25-Stecker,
-LoRa-Antenne 868 MHz mit IPEX-Adapterkabel, Schrauben. Werkzeug: kleiner Kreuzschlitz-Schraubendreher, evtl. Pinzette.
+**Im Kit:**
+
+| Teil | Wofür |
+|---|---|
+| Schwarzer Rahmen mit Board und SMA-Buchse | Vorderteil, Display und Tasten |
+| Grüne Schale | Rückseite, nimmt den Akku auf |
+| Schwarzer Deckel mit Rillen | Abdeckung (siehe Schritt 5) |
+| Akku 3,7 V, 3000 mAh, mit Stecker | Stromversorgung |
+| Schaumstoffpolster | hält den Akku fest, schützt das Board |
+| 3 Schrauben + 3 Ringe, Schraubendreher | Gehäuse verschrauben |
+| Antenne 868 MHz (SMA) | LoRa-Funk |
+| Kabel und kleine Antenne in der Heltec-Box, Stiftleisten | **nicht nötig** (Reserve, Stiftleisten nur zum Löten) |
 
 > ⚠️ **Nie ohne LoRa-Antenne einschalten.** Senden ohne Antenne kann den Funkteil (bis 28 dBm) sofort zerstören.
-> Deshalb den Akku erst einstecken, wenn die Antenne angeschlossen ist, und vorher kein USB-Kabel anstecken.
+> Deshalb die Antenne **zuerst** aufschrauben und erst dann den Akku einstecken oder USB anschließen.
 
-1. **Antennen-Adapterkabel einbauen:** Die Buchse des Adapterkabels von innen durch das Loch oben links im Gehäuse stecken
-   und mit der Mutter bzw. Schraube festziehen.
-2. **Antennenkabel ans Board:** Den kleinen IPEX-Stecker gerade auf die **LoRa-Buchse** des Boards drücken, bis er hörbar einrastet
-   (nicht schräg, nicht ziehen). Die zweite IPEX-Buchse ist für WLAN/Bluetooth (2,4 GHz), dort die flache
-   Klebeantenne anstecken, falls dabei.
-3. **Tasten einsetzen:** Die beiden Kunststofftasten von innen in die Öffnungen legen (Pinzette hilft).
-   Sie sitzen über den Tastern **RST** und **PRG** am Board.
-4. **Akku vorbereiten:** Akku in die Bodenplatte bzw. das Akkufach legen, das Kabel durch das Loch nach oben führen,
-   dann die Bodenplatte festschrauben.
-5. **Polarität prüfen:** Rotes Kabel = Plus. Mit der Markierung (+) am Akku-Anschluss des Boards vergleichen.
-   Bei Fremd-Akkus ist der Stecker manchmal vertauscht. Im Zweifel nicht einstecken.
-6. **Akku anstecken:** Den Akkustecker (SH1.25, 2-polig) in die Akku-Buchse auf der **Unterseite** des Boards stecken.
-   Ein GNSS-Modul (nicht im Kit) käme jetzt an die 8-polige GNSS-Buchse, ebenfalls unten.
-7. **Board einsetzen:** Board mit dem Display nach vorne einlegen, so dass USB-C an der Öffnung sitzt. Kabel nicht
-   einklemmen. Board mit den kleinen Schrauben befestigen (nur leicht anziehen, Kunststoff).
-8. **Gehäuse schließen:** Oberteil aufsetzen und hinten mit den drei Schrauben verschließen.
-9. **Antenne aufschrauben:** Die 868-MHz-Antenne außen auf die Buchse schrauben, nur handfest.
-10. **Test:** USB-C anstecken. Das Display oder die LED sollte angehen, der Akku lädt über USB.
+1. **Antenne aufschrauben:** Die 868-MHz-Antenne auf die SMA-Buchse am schwarzen Rahmen schrauben, nur handfest.
+2. **Kabel prüfen:** Das dünne Antennenkabel innen muss fest auf dem kleinen Stecker am Board sitzen und darf
+   nicht geknickt sein. Nicht daran ziehen.
+3. **Akku anstecken:** Akkustecker in die 2-polige Akku-Buchse auf der Rückseite des Boards stecken
+   (kleine weiße Buchse, „BAT“). Vorher prüfen: rotes Kabel = Plus, passend zur Markierung am Board.
+   Im Zweifel nicht einstecken. Das Display kann jetzt kurz angehen, das ist normal.
+4. **Akku einlegen:** Akku mit der Beschriftung nach unten in die grüne Schale legen, Kabel zur Board-Seite.
+   Das Schaumstoffpolster zwischen Akku und Board legen. Kabel so führen, dass nichts eingeklemmt wird.
+5. **Deckel:** Den schwarzen Deckel mit Rillen in die offene Stelle am Rahmen (neben der SMA-Buchse) setzen.
+6. **Zusammensetzen:** Grüne Schale auf den schwarzen Rahmen drücken, bis alles bündig sitzt.
+   Kein Kabel darf dazwischen hängen.
+7. **Verschrauben:** Die 3 Schrauben mit je einem Ring von der grünen Seite eindrehen. Nur leicht anziehen (Kunststoff).
+8. **Test:** USB-C anstecken. Das Display oder die LED geht an, der Akku lädt über USB.
 
-Hinweis: Die Tasten bleiben bedienbar. **PRG** halten + **RST** kurz drücken = Download-Modus (siehe „Installieren“).
-
-Quellen: [Heltec Shell Kit Installation Guide](https://manuals.plus/heltec/wifi-lora-32-v4-shell-kit-manual),
-[Heltec WiFi LoRa 32 V4 Expansion Kit](https://heltec.org/project/wifi-lora-32-v4-expansion-housing).
+Tasten: **PRG** halten + **RST** kurz drücken = Download-Modus (siehe „Installieren“).
 
 ## Installieren
 
