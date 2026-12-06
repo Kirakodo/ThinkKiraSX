@@ -2,7 +2,7 @@
 
 Eigene Firmware für das **ESP32 LoRa V4 Kit** (Meshnology) = **Heltec WiFi LoRa 32 V4** mit SX1262 und ESP32-S3.
 
-> **Stand: v0.1.0 (in Entwicklung).** Grundgerüst: Build und Release über GitHub, Web-Flasher-Anbindung an devsven.de. Noch keine Firmware-Funktionen.
+> **Stand: v0.1.0 (in Entwicklung).** Erste Firmware: Kira-Funk (Nachrichten, Knoten), OLED-Oberfläche, Bedienung mit PRG, Akku, USB-Befehle.
 
 Versionen: `0.<Phase>.<Fix>`. 1.0.0 kommt, wenn alles stabil ist.
 
@@ -50,10 +50,31 @@ So könnte die Anzeige aussehen (Entwürfe):
 
 | Bereich | Stand |
 |---|---|
-| Build über GitHub Actions | fertig (baut, sobald Firmware-Code im Repo ist) |
+| Build über GitHub Actions (inkl. `factory.bin`) | fertig |
 | Release-Ablauf (Tag `v*` → Release mit Firmware + `manifest.json`) | fertig |
 | Web-Flasher über devsven.de (`firmware.php`) | vorbereitet |
-| Alle Funktionen oben | geplant |
+| Front-End V4.2/V4.3 erkennen und schalten, Sendeleistung umrechnen | 0.1.0 |
+| Kira-Funk: 869,525 MHz, SF11, BW 250 kHz, max. 27 dBm, Duty Cycle 10 %/h | 0.1.0 |
+| Nachrichten an alle, Schnellantworten, Weiterleiten über bis zu 3 Geräte | 0.1.0 |
+| Knotenliste (Name, RSSI, Akku), Bake alle 15 min | 0.1.0 |
+| Anzeige: Start, Nachrichten, Knoten, Status; Bildschirm aus nach Zeit | 0.1.0 |
+| Taste PRG: kurz = weiter, lang = Aktion, 3,5 s halten = aus | 0.1.0 |
+| Akku in Volt und Prozent | 0.1.0 |
+| USB-Befehle (`kira help`, `info`, `send`, `nodes`, `msgs`, `name`, `power`, `screen`, `reboot`, `off`) | 0.1.0 |
+| Verschlüsselung, Direktnachrichten, WLAN, Update per WLAN, Bluetooth, GNSS, SOS, Energieprofile, Meshtastic | geplant |
+
+### Bedienung (0.1.0)
+
+| Seite | kurz drücken | lang drücken (0,6–1,5 s) |
+|---|---|---|
+| Start | nächste Seite | Ping (Bake) senden |
+| Nachrichten | nächste Seite | Schnellantwort wählen; dann kurz = nächste, lang = senden |
+| Knoten | weiterblättern / nächste Seite | – |
+| Status | nächste Seite | Ping senden |
+
+**3,5 s halten** = ausschalten. **PRG drücken** = wieder an. Ist der Bildschirm aus, weckt der erste Druck nur.
+
+USB-Befehle: seriellen Monitor mit 115200 Baud öffnen, `kira help` eingeben.
 
 ## Zusammenbau
 
