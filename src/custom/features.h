@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
-#define THINKKIRA_VERSION "0.2.3"
+#define THINKKIRA_VERSION "0.3.0"
 // 1 = diese Version muss per Loader mit „Gerät vorher komplett löschen“ installiert werden (Loader hakt es dann an)
 #define THINKKIRA_ERASE_REQUIRED 0
 
