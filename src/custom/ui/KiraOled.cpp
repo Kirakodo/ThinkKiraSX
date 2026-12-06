@@ -12,6 +12,7 @@
 #include "concurrency/OSThread.h"
 #include "configuration.h"
 #include "custom/core/KiraMessages.h"
+#include "custom/core/KiraModule.h"
 #include "custom/core/KiraRadio.h"
 #include "custom/core/KiraSettings.h"
 #include "custom/features.h"
@@ -20,7 +21,10 @@
 #include <Arduino.h>
 #include <Preferences.h>
 #include <SSD1306Wire.h>
+#include <functional>
 #include <string.h>
+#include <string>
+#include <vector>
 
 namespace ThinkKira
 {
@@ -208,14 +212,6 @@ static bool sendText(const char *t)
 enum Page { P_START, P_MSGS, P_NODES, P_STATUS, P_COUNT };
 static int seq[P_COUNT];
 static int nSeq = 0;
-static int nQuick()
-{
-    return design.nReplies + 1;
-}
-static const char *quick(int i)
-{
-    return i < design.nReplies ? design.replies[i] : "« Zurück";
-}
 static void buildSeq()
 {
     nSeq = 0;
@@ -239,8 +235,17 @@ static bool screenOn = true;
 static uint32_t lastInput = 0;
 static uint32_t lastDraw = 0;
 static uint32_t lastMsgAt = 0;
-static bool quickMode = false;
-static int quickSel = 0;
+// Menüs wie beim M5: lang = öffnen/auswählen, kurz = nächster Eintrag, doppelt = eine Ebene zurück
+struct MenuItem {
+    std::string label;
+    std::function<void()> act;
+};
+struct Menu {
+    std::string title;
+    std::vector<MenuItem> items;
+    int sel = 0;
+};
+static std::vector<Menu> menus;
 static char toast[40] = "";
 static uint32_t toastUntil = 0;
 static uint32_t holdMs = 0;
@@ -251,7 +256,7 @@ static void designChanged()
     buildSeq();
     if (!pageOn(page))
         page = seq[0];
-    quickMode = false;
+    menus.clear();
     lastDraw = 0;
 }
 
@@ -389,7 +394,7 @@ static void drawStart()
             break;
         }
         case 'h':
-            snprintf(l, sizeof(l), "lang drücken = Ping");
+            snprintf(l, sizeof(l), "lang = Menü, doppelt = zurück");
             break;
         }
         if (l[0]) {
@@ -402,29 +407,11 @@ static void drawStart()
 static void drawMsgs()
 {
     SSD1306Wire &d = *display;
-    if (quickMode) {
-        statusBar("Antwort wählen");
-        d.setTextAlignment(TEXT_ALIGN_LEFT);
-        int first = quickSel > 3 ? quickSel - 3 : 0;
-        for (int i = 0; i < 4 && first + i < nQuick(); i++) {
-            int idx = first + i;
-            int y = 14 + i * 11;
-            if (idx == quickSel) {
-                d.fillRect(0, y, 128, 11);
-                d.setColor(BLACK);
-                d.drawString(2, y - 1, quick(idx));
-                d.setColor(WHITE);
-            } else {
-                d.drawString(2, y - 1, quick(idx));
-            }
-        }
-        return;
-    }
     statusBar("Nachrichten");
     d.setTextAlignment(TEXT_ALIGN_LEFT);
     if (msgCount() == 0) {
         d.drawString(0, 16, "Noch keine Nachrichten.");
-        d.drawString(0, 34, "lang drücken = Antwort");
+        d.drawString(0, 34, "lang = Menü (Antworten)");
         return;
     }
     int y = 13; // neueste Nachricht groß, darunter ältere
@@ -497,6 +484,129 @@ static void drawStatus()
     d.drawString(0, 46, l);
 }
 
+static void drawMenu()
+{
+    SSD1306Wire &d = *display;
+    Menu &m = menus.back();
+    statusBar(m.title.c_str());
+    d.setTextAlignment(TEXT_ALIGN_LEFT);
+    int n = (int)m.items.size();
+    int first = m.sel > 3 ? m.sel - 3 : 0;
+    for (int i = 0; i < 4 && first + i < n; i++) {
+        int idx = first + i;
+        int y = 14 + i * 11;
+        if (idx == m.sel) {
+            d.fillRect(0, y, 128, 11);
+            d.setColor(BLACK);
+            d.drawString(2, y - 1, m.items[idx].label.c_str());
+            d.setColor(WHITE);
+        } else {
+            d.drawString(2, y - 1, m.items[idx].label.c_str());
+        }
+    }
+}
+
+static void closeMenus()
+{
+    menus.clear();
+    lastDraw = 0;
+}
+
+static void pushMenu(Menu m)
+{
+    m.items.push_back({"« Zurück", []() {
+                           if (!menus.empty())
+                               menus.pop_back();
+                       }});
+    menus.push_back(m);
+    lastDraw = 0;
+}
+
+static void replyMenu(uint32_t to, const std::string &title)
+{
+    Menu m;
+    m.title = title;
+    for (int i = 0; i < design.nReplies; i++) {
+        std::string t = design.replies[i];
+        m.items.push_back({t, [t, to]() {
+                               closeMenus();
+                               bool ok = kiraMessages && kiraMessages->send(t.c_str(), to, 0);
+                               message(ok ? "Gesendet" : "Senden geht nicht");
+                           }});
+    }
+    pushMenu(m);
+}
+
+static void switchRadio()
+{
+    RadioMode want = settings().radioMode == RADIO_KIRA ? RADIO_MESHTASTIC : RADIO_KIRA;
+    settings().radioMode = want;
+    saveSettings();
+    closeMenus();
+    message(want == RADIO_KIRA ? "Kira-Funk, Neustart" : "Meshtastic, Neustart", 3000);
+    rebootAtMsec = millis() + 2500;
+}
+
+static void openPageMenu()
+{
+    Menu m;
+    if (page == P_MSGS) {
+        m.title = "Nachrichten";
+        m.items.push_back({"Antwort an alle", []() { replyMenu(NODENUM_BROADCAST, "An alle"); }});
+        m.items.push_back({"Alle löschen", []() {
+                               if (kiraMessages)
+                                   kiraMessages->clear();
+                               closeMenus();
+                               message("Gelöscht");
+                           }});
+    } else if (page == P_NODES) {
+        m.title = "Knoten wählen";
+        int n = nodeCount();
+        for (int i = 0; i < n && i < 20; i++) {
+            meshtastic_NodeInfoLite *k = nodeAt(i);
+            if (!k)
+                break;
+            uint32_t num = k->num;
+            std::string name = nameOf(num);
+            m.items.push_back({name, [num, name]() {
+                                   Menu s;
+                                   s.title = name;
+                                   s.items.push_back({"Nachricht senden", [num, name]() { replyMenu(num, "An " + name); }});
+                                   pushMenu(s);
+                               }});
+        }
+        if (m.items.empty()) {
+            message("Noch niemand gehört");
+            return;
+        }
+    } else if (page == P_STATUS) {
+        m.title = "Status";
+        m.items.push_back({"Reichweitentest", []() {
+                               closeMenus();
+                               message(kiraModule && kiraModule->sendPing() ? "Test gesendet" : "Geht gerade nicht");
+                           }});
+        m.items.push_back({"Neustart", []() {
+                               closeMenus();
+                               message("Neustart …", 3000);
+                               rebootAtMsec = millis() + 1500;
+                           }});
+    } else {
+        m.title = "Menü";
+        m.items.push_back({"Ping senden", []() {
+                               closeMenus();
+                               message(sendPing() ? "Ping gesendet" : "Senden geht nicht");
+                           }});
+        m.items.push_back({settings().radioMode == RADIO_KIRA ? "Funk: zu Meshtastic" : "Funk: zu Kira-Funk",
+                           []() { switchRadio(); }});
+        m.items.push_back({"Bildschirm aus", []() {
+                               closeMenus();
+                               display->displayOff();
+                               screenOn = false;
+                           }});
+    }
+    pushMenu(m);
+}
+
 static void draw()
 {
     SSD1306Wire &d = *display;
@@ -515,6 +625,8 @@ static void draw()
         d.setTextAlignment(TEXT_ALIGN_CENTER);
         d.setFont(ArialMT_Plain_16);
         d.drawStringMaxWidth(64, 18, 124, toast);
+    } else if (!menus.empty()) {
+        drawMenu();
     } else {
         switch (page) {
         case P_START:
@@ -540,8 +652,9 @@ static void shortPress()
     wake();
     if (wasOff)
         return; // erster Druck weckt nur
-    if (quickMode) {
-        quickSel = (quickSel + 1) % nQuick();
+    if (!menus.empty()) {
+        Menu &m = menus.back();
+        m.sel = (m.sel + 1) % (int)m.items.size();
     } else if (page == P_NODES && nodeCount() > 4 && scroll + 4 < nodeCount()) {
         scroll += 4;
     } else {
@@ -554,24 +667,36 @@ static void shortPress()
     lastDraw = 0;
 }
 
+static void doublePress()
+{
+    bool wasOff = !screenOn;
+    wake();
+    if (wasOff)
+        return;
+    if (!menus.empty()) {
+        menus.pop_back(); // eine Ebene zurück
+    } else {
+        scroll = 0;
+        int i = 0;
+        while (i < nSeq && seq[i] != page)
+            i++;
+        page = seq[(i + nSeq - 1) % nSeq]; // vorherige Seite
+    }
+    lastDraw = 0;
+}
+
 static void longPress()
 {
     bool wasOff = !screenOn;
     wake();
     if (wasOff)
         return;
-    if (page == P_MSGS) {
-        if (!quickMode) {
-            quickMode = true;
-            quickSel = 0;
-        } else {
-            quickMode = false;
-            if (quickSel == nQuick() - 1)
-                return; // Zurück
-            message(sendText(quick(quickSel)) ? "Gesendet" : "Senden geht nicht");
-        }
-    } else if (page == P_START || page == P_STATUS) {
-        message(sendPing() ? "Ping gesendet" : "Senden geht nicht");
+    if (menus.empty()) {
+        openPageMenu();
+    } else {
+        Menu &m = menus.back();
+        auto act = m.items[m.sel].act; // Kopie: die Aktion darf Menüs ändern
+        act();
     }
     lastDraw = 0;
 }
@@ -594,6 +719,7 @@ static void powerOff()
 // Taste PRG (GPIO 0): kurz / lang / sehr lang
 static constexpr uint32_t LONG_MS = 600;
 static constexpr uint32_t OFF_MS = 3500;
+static constexpr uint32_t DOUBLE_MS = 300; // zweiter Druck innerhalb dieser Zeit = Doppelklick
 
 class OledThread : public concurrency::OSThread
 {
@@ -612,6 +738,7 @@ class OledThread : public concurrency::OSThread
     bool btnDown = false;
     bool offDone = false;
     uint32_t btnSince = 0;
+    uint32_t clickAt = 0; // kurzer Druck wartet auf einen zweiten (Doppelklick)
 
     void holding(uint32_t ms)
     {
@@ -626,6 +753,10 @@ class OledThread : public concurrency::OSThread
     {
         bool down = digitalRead(BUTTON_PIN) == LOW;
         uint32_t now = millis();
+        if (clickAt && !down && now - clickAt > DOUBLE_MS) {
+            clickAt = 0;
+            shortPress();
+        }
         if (down && !btnDown) {
             btnDown = true;
             btnSince = now;
@@ -643,10 +774,20 @@ class OledThread : public concurrency::OSThread
             holding(0);
             if (held < 40 || offDone)
                 return; // Prellen
-            if (held < LONG_MS)
-                shortPress();
-            else if (held < 1500)
+            if (held < LONG_MS) {
+                if (clickAt) {
+                    clickAt = 0;
+                    doublePress();
+                } else {
+                    clickAt = now ? now : 1;
+                }
+            } else if (held < 1500) {
+                if (clickAt) { // kurzer Druck davor zählt noch als „weiter“
+                    clickAt = 0;
+                    shortPress();
+                }
                 longPress();
+            }
             // 1,5–3,5 s: Ausschalten abgebrochen
         }
     }
@@ -661,7 +802,7 @@ class OledThread : public concurrency::OSThread
             if (!m.outgoing && m.atMs != lastMsgAt) {
                 lastMsgAt = m.atMs;
                 wake();
-                quickMode = false;
+                menus.clear();
                 if (pageOn(P_MSGS))
                     page = P_MSGS;
                 lastDraw = 0;
@@ -671,7 +812,7 @@ class OledThread : public concurrency::OSThread
         if (screenOn && off && millis() - lastInput > off && holdMs == 0) {
             display->displayOff();
             screenOn = false;
-            quickMode = false;
+            menus.clear();
         }
         if (screenOn && millis() - lastDraw > 250) {
             lastDraw = millis();
