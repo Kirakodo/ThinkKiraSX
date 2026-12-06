@@ -15,7 +15,9 @@
 #include <esp_ota_ops.h>
 #include <esp_partition.h>
 
+#ifndef THINKKIRA_SX
 extern int m5HasAg3352; // aus src/platform/extra_variants/ELECROW-ThinkNode-M5/variant.cpp
+#endif
 
 namespace ThinkKira
 {
@@ -55,7 +57,9 @@ void collectSystemInfo(SystemInfo &info)
     info.psramEfuseMB = readPsramEfuseMB();
     info.psramUsable = ESP.getPsramSize();
     info.heapFree = ESP.getFreeHeap();
+#ifndef THINKKIRA_SX
     info.gpsV2 = m5HasAg3352 != 0;
+#endif
 }
 
 const char *gpsVersionText(bool v2)
