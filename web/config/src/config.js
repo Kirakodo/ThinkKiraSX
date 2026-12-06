@@ -333,9 +333,7 @@ function actionsCard() {
 function render() {
   const keep = root.querySelector(".tk-text")?.value ?? "";
   const focus = document.activeElement?.id;
-  root.replaceChildren(
-    el("div", { class: "tk-msg alert py-2", hidden: true, role: "status", "aria-live": "polite" }),
-    deviceBar(),
+  const body =
     dev.port && info
       ? el(
           "div",
@@ -345,7 +343,9 @@ function render() {
         )
       : dev.port
         ? el("div", { class: "text-muted" }, el("span", { class: "spinner-border spinner-border-sm me-2" }), "Lese Gerät … (braucht ThinkKira SX ab 0.1.2)")
-        : null,
+        : null;
+  root.replaceChildren(
+    ...[el("div", { class: "tk-msg alert py-2", hidden: true, role: "status", "aria-live": "polite" }), deviceBar(), body].filter(Boolean),
   );
   const t = root.querySelector(".tk-text");
   if (t) t.value = keep;
