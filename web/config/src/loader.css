@@ -1,4 +1,2 @@
-/* ThinkKiraSX Loader – nur Ergänzungen, Design kommt von Bootstrap 5 der Seite */
-.tk-loader esp-web-install-button { display: inline-block; }
-.tk-loader .tk-steps li { margin-bottom: .25rem; }
-.tk-loader .tk-version { min-width: 12rem; max-width: 20rem; }
+/* ThinkKiraSX Loader – Gestaltung kommt aus Bootstrap 5 der KeyLink-Seite. */
+.tk-loader .progress-bar { min-width: 2.5rem; }
