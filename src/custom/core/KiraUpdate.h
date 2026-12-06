@@ -22,6 +22,9 @@ bool updateCheckNow();                     // im Hintergrund prüfen; false ohne
 void updateAutoCheck();                    // regelmäßig aufrufen: prüft 10 s nach der ersten WLAN-Verbindung und dann alle 12 h
 bool updateInstall(std::string &error);    // startet den Updater (Neustart); false bei Fehler
 bool updateStarting();                     // Updater ist gewählt, gleich folgt der Neustart (für die Neustart-Anzeige)
-std::string updateLastResult();            // Ergebnis des letzten Updates ("ok", "fail:…" oder leer), einmalig
+std::string updateLastResult();
+#ifdef THINKKIRA_SX
+int updateProgress(); // SX: 0–100 während des Updates, sonst -1
+#endif            // Ergebnis des letzten Updates ("ok", "fail:…" oder leer), einmalig
 
 } // namespace ThinkKira

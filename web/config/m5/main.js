@@ -864,7 +864,55 @@ function pageDevice() {
         btn("Speichern", () => saveConfig("device"), "primary", "fa-save"),
       )
     : null;
-  return grid(nameBox, devBox);
+  return grid(nameBox, kiraRoleBox(), devBox);
+}
+
+// ThinkKira SX: Rolle in einem Schritt wählen (setzt Meshtastic-Rolle und WLAN passend)
+const KIRA_ROLES = [
+  { key: "hand", label: "Handgerät", icon: "fa-hand-holding", text: "Unterwegs: Bluetooth zum Handy, Anzeige an.", role: "CLIENT", wifi: false },
+  { key: "repeater", label: "Repeater / Basis", icon: "fa-tower-broadcast", text: "Fest aufgestellt (z. B. Solar): leitet alles weiter.", role: "ROUTER", wifi: false },
+  { key: "gateway", label: "Gateway zu Hause", icon: "fa-house-signal", text: "Mit WLAN zu Hause: Handy-App und Live-Seite über WLAN. WLAN-Name und Passwort unter „WLAN & Netzwerk“ eintragen.", role: "CLIENT", wifi: true },
+];
+function kiraRoleNow() {
+  const R = P.Config.Config_DeviceConfig_Role;
+  const role = state.config.device?.role;
+  const wifi = !!state.config.network?.wifiEnabled;
+  if (role === R.ROUTER || role === R.REPEATER || role === R.ROUTER_LATE) return "repeater";
+  if (wifi) return "gateway";
+  return "hand";
+}
+function kiraRoleBox() {
+  if (!state.kira || !state.config.device || !state.config.network) return null;
+  const R = P.Config.Config_DeviceConfig_Role;
+  const now = kiraRoleNow();
+  return group(
+    "Rolle",
+    hint("Wähle, wofür das Gerät da ist. Danach startet es neu."),
+    ...KIRA_ROLES.map((r) =>
+      el(
+        "div",
+        { class: "d-flex align-items-start gap-2 mb-2" },
+        el(
+          "button",
+          {
+            class: "btn btn-sm " + (now === r.key ? "btn-primary" : "btn-outline-primary") + " text-nowrap",
+            style: "min-width:11rem",
+            onclick: () =>
+              withEdit((d) => {
+                state.config.device.role = R[r.role];
+                state.config.network.wifiEnabled = r.wifi;
+                d.setConfig(create(P.Config.ConfigSchema, { payloadVariant: { case: "device", value: state.config.device } }));
+                return d.setConfig(create(P.Config.ConfigSchema, { payloadVariant: { case: "network", value: state.config.network } }));
+              }),
+          },
+          el("i", { class: "fas " + r.icon + " me-1" }),
+          r.label,
+          now === r.key ? el("i", { class: "fas fa-check ms-1" }) : null,
+        ),
+        el("small", { class: "text-muted" }, r.text),
+      ),
+    ),
+  );
 }
 
 function pageConfig(section) {

@@ -13,13 +13,23 @@
 #include <WiFiClientSecure.h>
 #include <esp_ota_ops.h>
 #include <nvs.h>
+#ifdef THINKKIRA_SX
+#include "main.h"
+#include <HTTPUpdate.h>
+#endif
 #endif
 
 namespace ThinkKira
 {
 
+#ifdef THINKKIRA_SX
+static const char *REPO_PATH = "/Kirakodo/ThinkKiraSX/releases/latest";
+static const char *BIN_URL = "https://github.com/Kirakodo/ThinkKiraSX/releases/latest/download/thinkkira-sx.bin";
+static volatile int progress = -1;
+#else
 static const char *REPO_PATH = "/Kirakodo/ThinkKiraM5/releases/latest";
 static const char *BIN_URL = "https://github.com/Kirakodo/ThinkKiraM5/releases/latest/download/thinkkira-m5.bin";
+#endif
 static UpdateInfo info;
 static uint32_t lastCheckMs = 0, wifiUpSinceMs = 0;
 static volatile bool busy = false;
@@ -149,9 +159,67 @@ void updateAutoCheck()
 #endif
 }
 
+#if defined(THINKKIRA_SX) && HAS_WIFI
+// SX (16 MB, zwei App-Partitionen): die Firmware lädt das Update selbst in die freie Partition und startet neu.
+// Die Prüfsumme im Abbild prüft esp_ota beim Abschluss; bei Fehler läuft die alte Version weiter.
+static void installTask(void *)
+{
+    WiFiClientSecure c;
+    c.setInsecure();
+    c.setTimeout(20);
+    httpUpdate.setFollowRedirects(HTTPC_FORCE_FOLLOW_REDIRECTS);
+    httpUpdate.rebootOnUpdate(false);
+    httpUpdate.onProgress([](int cur, int total) { progress = total > 0 ? (int)((int64_t)cur * 100 / total) : 0; });
+    progress = 0;
+    t_httpUpdate_return r = httpUpdate.update(c, BIN_URL);
+    if (r == HTTP_UPDATE_OK) {
+        LOG_INFO("[Kira] Update geladen, Neustart");
+        progress = 100;
+        rebootAtMsec = millis() + 1500;
+    } else {
+        info.error = httpUpdate.getLastErrorString().c_str();
+        info.state = UpdState::ERROR;
+        LOG_WARN("[Kira] Update fehlgeschlagen: %s", info.error.c_str());
+        progress = -1;
+        starting = false;
+    }
+    busy = false;
+    vTaskDelete(nullptr);
+}
+
+int updateProgress()
+{
+    return starting ? progress : -1;
+}
+#endif
+
 bool updateInstall(std::string &error)
 {
-#if HAS_WIFI
+#if defined(THINKKIRA_SX) && HAS_WIFI
+    if (!config.network.wifi_enabled || WiFi.status() != WL_CONNECTED) {
+        error = "WLAN ist nicht verbunden";
+        return false;
+    }
+    if (busy) {
+        error = "Läuft schon";
+        return false;
+    }
+    int bat = batteryPercent();
+    if (bat >= 0 && bat < 30 && !(powerStatus && powerStatus->getHasUSB())) {
+        error = "Akku unter 30 %";
+        return false;
+    }
+    busy = true;
+    starting = true;
+    progress = 0;
+    if (xTaskCreate(installTask, "kiraOta", 12288, nullptr, 1, nullptr) != pdPASS) {
+        busy = false;
+        starting = false;
+        error = "Kein Speicher";
+        return false;
+    }
+    return true;
+#elif HAS_WIFI
     if (!config.network.wifi_enabled || !*config.network.wifi_ssid) {
         error = "WLAN ist nicht eingerichtet";
         return false;

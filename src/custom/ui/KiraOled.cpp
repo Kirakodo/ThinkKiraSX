@@ -15,6 +15,7 @@
 #include "custom/core/KiraModule.h"
 #include "custom/core/KiraRadio.h"
 #include "custom/core/KiraSettings.h"
+#include "custom/core/KiraUpdate.h"
 #include "custom/features.h"
 #include "main.h"
 #include "modules/NodeInfoModule.h"
@@ -197,6 +198,18 @@ static float batteryVolts()
     return powerStatus ? powerStatus->getBatteryVoltageMv() / 1000.0f : 0;
 }
 
+// Rolle wie im Konfigurator: Repeater (Meshtastic ROUTER/REPEATER), Gateway (WLAN an), sonst Handgerät
+static const char *roleName()
+{
+    auto r = config.device.role;
+    if (r == meshtastic_Config_DeviceConfig_Role_ROUTER || r == meshtastic_Config_DeviceConfig_Role_REPEATER ||
+        r == meshtastic_Config_DeviceConfig_Role_ROUTER_LATE)
+        return "Repeater";
+    if (config.network.wifi_enabled)
+        return "Gateway";
+    return "Handgerät";
+}
+
 static bool sendPing()
 {
     return nodeInfoModule && nodeInfoModule->sendOurNodeInfo(NODENUM_BROADCAST, true, 0, true);
@@ -246,6 +259,7 @@ struct Menu {
     int sel = 0;
 };
 static std::vector<Menu> menus;
+static uint32_t checkingSince = 0; // „Update suchen“ gedrückt: Ergebnis kurz anzeigen
 static char toast[40] = "";
 static uint32_t toastUntil = 0;
 static uint32_t holdMs = 0;
@@ -466,7 +480,9 @@ static void drawNodes()
 static void drawStatus()
 {
     SSD1306Wire &d = *display;
-    statusBar("Status");
+    char title[24];
+    snprintf(title, sizeof(title), "Status: %s", roleName());
+    statusBar(title);
     d.setTextAlignment(TEXT_ALIGN_LEFT);
     char l[64];
     snprintf(l, sizeof(l), "v%s  %s", THINKKIRA_VERSION, radioModeName(settings().radioMode));
@@ -585,6 +601,21 @@ static void openPageMenu()
                                closeMenus();
                                message(kiraModule && kiraModule->sendPing() ? "Test gesendet" : "Geht gerade nicht");
                            }});
+        const UpdateInfo &u = updateInfo();
+        if (u.state == UpdState::AVAILABLE) {
+            m.items.push_back({"Update auf v" + u.latest, []() {
+                                   closeMenus();
+                                   std::string err;
+                                   if (!updateInstall(err))
+                                       message(err.c_str(), 2500);
+                               }});
+        } else {
+            m.items.push_back({"Update suchen", []() {
+                                   closeMenus();
+                                   message(updateCheckNow() ? "Suche Update …" : "WLAN nicht verbunden", 2000);
+                                   checkingSince = millis();
+                               }});
+        }
         m.items.push_back({"Neustart", []() {
                                closeMenus();
                                message("Neustart …", 3000);
@@ -796,6 +827,29 @@ class OledThread : public concurrency::OSThread
     {
         if (offDone)
             return;
+        updateAutoCheck(); // mit WLAN: 10 s nach dem Verbinden, dann alle 12 h
+        int prog = updateProgress();
+        static int lastProg = -2;
+        if (prog >= 0 && (prog != lastProg || millis() + 500 > toastUntil)) { // Update läuft: Fortschritt zeigen
+            lastProg = prog;
+            char t[32];
+            snprintf(t, sizeof(t), "Update %d %%", prog);
+            message(t, 1000);
+        }
+        if (checkingSince) {
+            const UpdateInfo &u = updateInfo();
+            if (u.state == UpdState::AVAILABLE || u.state == UpdState::NONE || u.state == UpdState::ERROR) {
+                checkingSince = 0;
+                if (u.state == UpdState::AVAILABLE) {
+                    std::string t = "Neu: v" + u.latest + " (Status-Menü)";
+                    message(t.c_str(), 3000);
+                } else if (u.state == UpdState::NONE)
+                    message("Aktuell", 2000);
+                else
+                    message(("Fehler: " + u.error).c_str(), 3000);
+            } else if (millis() - checkingSince > 60000)
+                checkingSince = 0;
+        }
         // neue Nachricht: Bildschirm an, Nachrichtenseite zeigen
         if (msgCount()) {
             const KiraMessage &m = kiraMessages->get(0);
