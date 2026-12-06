@@ -1,4 +1,4 @@
-// Baut die Web-Dateien für das Release: dist/thinkkira-loader.js und dist/thinkkira-loader.css
+// Baut die Web-Dateien für das Release: Loader und Designer (je .js und .css)
 import { build } from "esbuild";
 import { copyFileSync, mkdirSync } from "node:fs";
 
@@ -12,5 +12,15 @@ await build({
   outfile: "dist/thinkkira-loader.js",
   legalComments: "none",
 });
+await build({
+  entryPoints: ["src/designer.js"],
+  bundle: true,
+  format: "esm",
+  minify: true,
+  target: "es2020",
+  outfile: "dist/thinkkira-designer.js",
+  legalComments: "none",
+});
 copyFileSync("src/loader.css", "dist/thinkkira-loader.css");
-console.log("Web-Dateien gebaut: dist/thinkkira-loader.js, dist/thinkkira-loader.css");
+copyFileSync("src/designer.css", "dist/thinkkira-designer.css");
+console.log("Web-Dateien gebaut: Loader und Designer");

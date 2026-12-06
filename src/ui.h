@@ -9,5 +9,6 @@ void shortPress();     // nächste Seite / nächste Auswahl
 void longPress();      // Aktion auf der Seite / auswählen
 void holding(uint32_t ms);  // Taste wird gehalten (Anzeige „Ausschalten …“)
 void message(const char *text, uint32_t ms = 1500);  // kurzer Hinweis
-void off();            // Abschiedsbild vor dem Ausschalten
+void off();
+void designChanged();  // nach neuem Design aufrufen            // Abschiedsbild vor dem Ausschalten
 }

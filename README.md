@@ -37,7 +37,7 @@ Vorbild ist [ThinkKiraM5](https://github.com/Kirakodo/ThinkKiraM5), angepasst an
 - **Live-Standort:** sendet die Position per WLAN an die Live-Seite. Nach jedem Neustart aus.
 - **WLAN:** merkt sich mehrere Netze und verbindet sich automatisch.
 - **Update per WLAN:** Gerät prüft selbst auf neue Releases und aktualisiert sich. Schlägt ein Update fehl, läuft die alte Version weiter.
-- **Webseite:** Loader (installieren, ältere Versionen), Konfigurator per USB, Bluetooth oder WLAN.
+- **Webseite:** Loader (installieren, ältere Versionen), Designer (Bildschirm gestalten), Konfigurator per USB, Bluetooth oder WLAN.
 So könnte die Anzeige aussehen (Entwürfe):
 
 | Startseite | Nachrichten | SOS |
@@ -61,6 +61,7 @@ So könnte die Anzeige aussehen (Entwürfe):
 | Taste PRG: kurz = weiter, lang = Aktion, 3,5 s halten = aus | 0.1.0 |
 | Akku in Volt und Prozent | 0.1.0 |
 | USB-Befehle (`kira help`, `info`, `send`, `nodes`, `msgs`, `name`, `power`, `screen`, `reboot`, `off`) | 0.1.0 |
+| Designer auf devsven.de: Seiten (Reihenfolge, an/aus), Startseite, Statuszeile, Schnellantworten, Vorschau, per USB aufs Gerät (`kira design`) | in main (kommt mit dem nächsten Release) |
 | Verschlüsselung, Direktnachrichten, WLAN, Update per WLAN, Bluetooth, GNSS, SOS, Energieprofile, Meshtastic | geplant |
 
 ### Bedienung (0.1.0)

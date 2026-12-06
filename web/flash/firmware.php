@@ -82,6 +82,8 @@ const TK_ASSETS = [
     'thinkkira-loader.css'     => 'text/css; charset=utf-8',
     'thinkkira-config.js'      => 'text/javascript; charset=utf-8',
     'thinkkira-config.css'     => 'text/css; charset=utf-8',
+    'thinkkira-designer.js'    => 'text/javascript; charset=utf-8',
+    'thinkkira-designer.css'   => 'text/css; charset=utf-8',
 ];
 
 $asset = $_GET['asset'] ?? '';

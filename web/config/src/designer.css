@@ -1,0 +1,6 @@
+/* ThinkKiraSX Designer – nur Ergänzungen, Design kommt von Bootstrap 5 der Seite */
+.tk-designer .tk-screen { width: 100%; max-width: 384px; aspect-ratio: 2 / 1; image-rendering: pixelated; background: #000; border-radius: .4rem; border: 6px solid #222; }
+.tk-designer .tk-row { gap: .35rem; }
+.tk-designer .tk-row .form-check { min-width: 11rem; }
+.tk-designer .tk-reply { max-width: 22rem; }
+.tk-designer .tk-sticky { position: sticky; top: 1rem; }

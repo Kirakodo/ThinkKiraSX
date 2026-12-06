@@ -40,8 +40,16 @@ Test mit Token: `…/firmware.php?releases` liefert `[]` oder eine Liste (nicht 
 <script type="module" src="/_scripts/php/keylink/thinkkirasx/firmware.php?asset=thinkkira-config.js"></script>
 ```
 
+**`Designer.php`** (Oberfläche des Bildschirms gestalten, geht auch ohne Gerät; mit Gerät per USB laden/übertragen)
+```html
+<link rel="stylesheet" href="/_scripts/php/keylink/thinkkirasx/firmware.php?asset=thinkkira-designer.css">
+<div id="tk-designer"></div>
+<script type="module" src="/_scripts/php/keylink/thinkkirasx/firmware.php?asset=thinkkira-designer.js"></script>
+```
+Titel: „Designer“ / „Designer“. Braucht die neue `firmware.php` (erlaubt `thinkkira-designer.js/.css`).
+
 ## Erlaubte Dateien in `firmware.php`
-`?asset=` `manifest.json` · `thinkkira-sx.factory.bin` · `thinkkira-sx.bin` · `thinkkira-loader.js` · `thinkkira-loader.css` · `thinkkira-config.js` · `thinkkira-config.css`
+`?asset=` `manifest.json` · `thinkkira-sx.factory.bin` · `thinkkira-sx.bin` · `thinkkira-loader.js` · `thinkkira-loader.css` · `thinkkira-config.js` · `thinkkira-config.css` · `thinkkira-designer.js` · `thinkkira-designer.css`
 
 ## Updates
 Alles kommt aus `https://github.com/Kirakodo/ThinkKiraSX/releases/latest`. Neues Release = Seite aktuell, auf dem Server ist nichts zu tun.

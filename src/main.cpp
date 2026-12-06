@@ -67,6 +67,8 @@ static void printHelp() {
   Serial.println("  name <name>       Gerätename (max. 16 Zeichen)");
   Serial.println("  power <dBm>       Sendeleistung 0..27");
   Serial.println("  screen <s>        Bildschirm aus nach s Sekunden (0 = nie)");
+  Serial.println("  design            Design ausgeben (für den Designer)");
+  Serial.println("  design D|…        Design setzen, design reset = Standard");
   Serial.println("  factory           Einstellungen zurücksetzen");
   Serial.println("  reboot            Neustart");
   Serial.println("  off               Ausschalten (PRG weckt)");
@@ -131,6 +133,16 @@ static void command(String line) {
       settings::save();
       Serial.printf("Bildschirm aus nach %d s\n", s);
     }
+  } else if (cmd == "design") {
+    if (arg == "reset") settings::resetDesign();
+    else if (arg.length() && !settings::setDesign(arg.c_str())) {
+      Serial.println("E|design ungültig");
+      return;
+    }
+    if (arg.length()) ui::designChanged();
+    char line[400];
+    settings::designLine(line, sizeof(line));
+    Serial.printf("V|%s\n%s\n", THINKKIRA_VERSION, line);
   } else if (cmd == "factory") {
     settings::reset();
     Serial.println("Einstellungen zurückgesetzt, Neustart …");
@@ -149,7 +161,7 @@ static void serialLoop() {
     if (c == '\r' || c == '\n') {
       if (buf.length()) command(buf);
       buf = "";
-    } else if (buf.length() < 200) {
+    } else if (buf.length() < 400) {
       buf += c;
     }
   }
