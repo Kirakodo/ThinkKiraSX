@@ -360,7 +360,8 @@ void InputBroker::Init()
     DownButtonThread->initButton(downConfig);
 #endif
 
-#if (defined(BUTTON_PIN) || HAS_BUTTON) && !defined(ARCH_PORTDUINO) && !defined(X2_POWER_KEY_UI)
+// THINKKIRA_SX: die Taste PRG bedient die eigene OLED-Oberfläche (src/custom/ui/KiraOled.cpp)
+#if (defined(BUTTON_PIN) || HAS_BUTTON) && !defined(ARCH_PORTDUINO) && !defined(X2_POWER_KEY_UI) && !defined(THINKKIRA_SX)
     int _pinNum = getResolvedButtonPin();
     if (_pinNum != 0xFF) {
 

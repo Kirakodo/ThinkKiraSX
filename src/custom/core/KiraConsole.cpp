@@ -15,6 +15,9 @@
 #include "custom/features.h"
 #include "main.h"
 #include "mesh/NodeDB.h"
+#ifdef THINKKIRA_SX
+#include "custom/ui/KiraOled.h"
+#endif
 
 #include <string.h>
 
@@ -23,8 +26,8 @@ namespace ThinkKira
 
 #if CUSTOM_FEATURE_SERIAL_CONSOLE
 
-static char line[64];
-static uint8_t lineLen = 0;
+static char line[420]; // lang genug für „kira design D|…“
+static uint16_t lineLen = 0;
 
 static void cmdHelp()
 {
@@ -37,6 +40,9 @@ static void cmdHelp()
     LOG_INFO("[Kira]   kira mode    - Funkmodus anzeigen; 'kira mode kira|meshtastic' wechselt (Neustart)");
     LOG_INFO("[Kira]   kira stats   - Funk-Statistik (Zaehler, letzte Pakete, Reichweitentest)");
     LOG_INFO("[Kira]   kira ping    - Reichweitentest an direkte Nachbarn (ThinkKira-Geraete)");
+#ifdef THINKKIRA_SX
+    LOG_INFO("[Kira]   kira design  - Design ausgeben/setzen (Designer), 'kira design reset' = Standard");
+#endif
     LOG_INFO("[Kira]   kira reboot  - Neustart");
 }
 
@@ -144,6 +150,20 @@ static void handleLine(char *s)
     else if (!strcmp(s, "ping")) {
         if (!kiraModule || !kiraModule->sendPing())
             LOG_INFO("[Kira] Ping nicht moeglich");
+#ifdef THINKKIRA_SX
+    } else if (!strncmp(s, "design", 6) && (s[6] == 0 || s[6] == ' ')) {
+        // Designer auf devsven.de: Antwort als reine Textzeilen V|version und D|… (wie 0.1.3)
+        const char *arg = s[6] ? s + 7 : "";
+        if (!strcmp(arg, "reset"))
+            oledResetDesign();
+        else if (*arg && !oledSetDesign(arg)) {
+            Serial.println("E|design ungültig");
+            return;
+        }
+        char d[400];
+        oledDesignLine(d, sizeof(d));
+        Serial.printf("V|%s\n%s\n", THINKKIRA_VERSION, d);
+#endif
     } else if (!strcmp(s, "reboot")) {
         LOG_INFO("[Kira] Neustart in 1 s");
         rebootAtMsec = millis() + 1000;
@@ -161,7 +181,7 @@ void consoleFeed(uint8_t c)
         }
         return;
     }
-    if (c < 0x20 || c > 0x7e) { // nur druckbare ASCII-Zeichen, sonst Zeile verwerfen
+    if (c < 0x20 || c == 0x7f) { // Steuerzeichen: Zeile verwerfen (UTF-8 wie ä, ö, ü ist erlaubt)
         lineLen = 0;
         return;
     }

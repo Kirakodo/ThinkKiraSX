@@ -1,0 +1,706 @@
+// ThinkKira SX – eigene OLED-Oberfläche wie in 0.1.3, jetzt mit Daten aus dem Meshtastic-Stack.
+// SPDX-License-Identifier: GPL-3.0-only
+#if defined(THINKKIRA) && defined(THINKKIRA_SX)
+
+#include "KiraOled.h"
+#include "MeshService.h"
+#include "NodeDB.h"
+#include "PowerStatus.h"
+#include "RadioInterface.h"
+#include "RadioLibInterface.h"
+#include "airtime.h"
+#include "concurrency/OSThread.h"
+#include "configuration.h"
+#include "custom/core/KiraMessages.h"
+#include "custom/core/KiraRadio.h"
+#include "custom/core/KiraSettings.h"
+#include "custom/features.h"
+#include "main.h"
+#include "modules/NodeInfoModule.h"
+#include <Arduino.h>
+#include <Preferences.h>
+#include <SSD1306Wire.h>
+#include <string.h>
+
+namespace ThinkKira
+{
+
+// ---------------------------------------------------------------- Design (wie 0.1.3)
+
+static constexpr int MAX_REPLIES = 10;
+static constexpr int MAX_REPLY_LEN = 24;
+struct Design {
+    char order[5];  // Ziffern 0–3 (0 Start, 1 Nachrichten, 2 Knoten, 3 Status)
+    char pages[5];  // eingeschaltete Seiten (Status immer an)
+    char start[9];  // n Name, k Knoten, m Nachrichten, l letzte Nachricht, s Signal, b Akku, u Laufzeit, h Hinweis
+    char bar[6];    // p Akku-%, i Akku-Symbol, k Knoten, m Nachrichten
+    char replies[MAX_REPLIES][MAX_REPLY_LEN + 1];
+    uint8_t nReplies;
+};
+static Design design;
+static const char *DEFAULT_DESIGN =
+    "D|0123|0123|nkmh|pik|OK;Ja;Nein;Bin unterwegs;Komme gleich;Alles gut;Ruf mich an;Brauche Hilfe";
+static void designChanged();
+
+static bool validSet(const char *s, const char *allowed, size_t maxLen)
+{
+    size_t n = strlen(s);
+    if (n > maxLen)
+        return false;
+    for (size_t i = 0; i < n; i++) {
+        if (!strchr(allowed, s[i]))
+            return false;
+        for (size_t k = 0; k < i; k++)
+            if (s[k] == s[i])
+                return false; // doppelt
+    }
+    return true;
+}
+
+static bool parseDesign(const char *line, bool persist)
+{
+    if (strncmp(line, "D|", 2))
+        return false;
+    char buf[400];
+    strncpy(buf, line + 2, sizeof(buf) - 1);
+    buf[sizeof(buf) - 1] = 0;
+    char *f[5] = {0};
+    char *p = buf;
+    for (int i = 0; i < 5; i++) {
+        f[i] = p;
+        if (i < 4) {
+            char *bar = strchr(p, '|');
+            if (!bar)
+                return false;
+            *bar = 0;
+            p = bar + 1;
+        }
+    }
+    Design d{};
+    if (strlen(f[0]) != 4 || !validSet(f[0], "0123", 4))
+        return false;
+    if (!validSet(f[1], "0123", 4))
+        return false;
+    if (!validSet(f[2], "nkmlsbuh", 8) || !validSet(f[3], "pikm", 5))
+        return false;
+    strcpy(d.order, f[0]);
+    strcpy(d.pages, f[1]);
+    if (!strchr(d.pages, '3'))
+        strcat(d.pages, "3"); // Status immer an
+    strcpy(d.start, f[2]);
+    strcpy(d.bar, f[3]);
+    char *r = f[4];
+    while (r && *r && d.nReplies < MAX_REPLIES) {
+        char *semi = strchr(r, ';');
+        if (semi)
+            *semi = 0;
+        size_t n = strlen(r);
+        if (n > MAX_REPLY_LEN)
+            return false;
+        if (n)
+            strcpy(d.replies[d.nReplies++], r);
+        r = semi ? semi + 1 : nullptr;
+    }
+    design = d;
+    if (persist) {
+        char out[400];
+        oledDesignLine(out, sizeof(out));
+        Preferences prefs;
+        prefs.begin("kirasx", false);
+        prefs.putString("design", out);
+        prefs.end();
+    }
+    return true;
+}
+
+void oledDesignLine(char *out, size_t n)
+{
+    int w = snprintf(out, n, "D|%s|%s|%s|%s|", design.order, design.pages, design.start, design.bar);
+    for (int i = 0; i < design.nReplies && w < (int)n; i++)
+        w += snprintf(out + w, n - w, "%s%s", i ? ";" : "", design.replies[i]);
+}
+
+bool oledSetDesign(const char *line)
+{
+    if (!parseDesign(line, true))
+        return false;
+    designChanged();
+    return true;
+}
+
+void oledResetDesign()
+{
+    parseDesign(DEFAULT_DESIGN, false);
+    Preferences prefs;
+    prefs.begin("kirasx", false);
+    prefs.remove("design");
+    prefs.end();
+    designChanged();
+}
+
+static void loadDesign()
+{
+    Preferences prefs;
+    prefs.begin("kirasx", true);
+    String d = prefs.getString("design", DEFAULT_DESIGN);
+    prefs.end();
+    if (!parseDesign(d.c_str(), false))
+        parseDesign(DEFAULT_DESIGN, false);
+}
+
+// ---------------------------------------------------------------- Daten aus Meshtastic
+
+static const char *myName()
+{
+    return owner.long_name[0] ? owner.long_name : "ThinkKira SX";
+}
+
+static const char *nameOf(uint32_t num)
+{
+    static char b[12];
+    meshtastic_NodeInfoLite *n = nodeDB ? nodeDB->getMeshNode(num) : nullptr;
+    if (n && nodeInfoLiteHasUser(n) && n->long_name[0])
+        return n->long_name;
+    snprintf(b, sizeof(b), "!%08lx", (unsigned long)num);
+    return b;
+}
+
+static int msgCount()
+{
+    return kiraMessages ? kiraMessages->count() : 0;
+}
+
+static int nodeCount() // ohne uns selbst
+{
+    return nodeDB && nodeDB->getNumMeshNodes() > 1 ? (int)nodeDB->getNumMeshNodes() - 1 : 0;
+}
+
+static meshtastic_NodeInfoLite *nodeAt(int i) // 0 = zuletzt gehört (ohne uns)
+{
+    return nodeDB ? nodeDB->getMeshNodeByIndex(i + 1) : nullptr;
+}
+
+static int batteryPercent() // -1 = kein Akku (USB)
+{
+    if (!powerStatus || !powerStatus->getHasBattery())
+        return -1;
+    int p = powerStatus->getBatteryChargePercent();
+    return p > 100 ? 100 : p;
+}
+
+static float batteryVolts()
+{
+    return powerStatus ? powerStatus->getBatteryVoltageMv() / 1000.0f : 0;
+}
+
+static bool sendPing()
+{
+    return nodeInfoModule && nodeInfoModule->sendOurNodeInfo(NODENUM_BROADCAST, true, 0, true);
+}
+
+static bool sendText(const char *t)
+{
+    return kiraMessages && kiraMessages->send(t, NODENUM_BROADCAST, 0);
+}
+
+// ---------------------------------------------------------------- Oberfläche
+
+enum Page { P_START, P_MSGS, P_NODES, P_STATUS, P_COUNT };
+static int seq[P_COUNT];
+static int nSeq = 0;
+static int nQuick()
+{
+    return design.nReplies + 1;
+}
+static const char *quick(int i)
+{
+    return i < design.nReplies ? design.replies[i] : "« Zurück";
+}
+static void buildSeq()
+{
+    nSeq = 0;
+    for (const char *o = design.order; *o; o++)
+        if (strchr(design.pages, *o))
+            seq[nSeq++] = *o - '0';
+    if (!nSeq)
+        seq[nSeq++] = P_STATUS;
+}
+static bool enabled(int p)
+{
+    for (int i = 0; i < nSeq; i++)
+        if (seq[i] == p)
+            return true;
+    return false;
+}
+
+static SSD1306Wire *display = nullptr;
+static int page = -1;
+static bool screenOn = true;
+static uint32_t lastInput = 0;
+static uint32_t lastDraw = 0;
+static uint32_t lastMsgAt = 0;
+static bool quickMode = false;
+static int quickSel = 0;
+static char toast[40] = "";
+static uint32_t toastUntil = 0;
+static uint32_t holdMs = 0;
+static int scroll = 0;
+
+static void designChanged()
+{
+    buildSeq();
+    if (!enabled(page))
+        page = seq[0];
+    quickMode = false;
+    lastDraw = 0;
+}
+
+static uint32_t screenOffMs()
+{
+    uint32_t s = config.display.screen_on_secs ? config.display.screen_on_secs : 60;
+    return s >= 0x7fffffffUL / 1000 ? 0 : s * 1000UL; // sehr groß = nie aus
+}
+
+static void wake()
+{
+    lastInput = millis();
+    if (!screenOn && display) {
+        display->displayOn();
+        screenOn = true;
+    }
+}
+
+static void message(const char *text, uint32_t ms = 1500)
+{
+    strncpy(toast, text, sizeof(toast) - 1);
+    toast[sizeof(toast) - 1] = 0;
+    toastUntil = millis() + ms;
+    wake();
+    lastDraw = 0;
+}
+
+static void age(char *out, size_t n, uint32_t s)
+{
+    if (s < 60)
+        snprintf(out, n, "%lus", (unsigned long)s);
+    else if (s < 3600)
+        snprintf(out, n, "%lum", (unsigned long)(s / 60));
+    else if (s < 86400)
+        snprintf(out, n, "%luh", (unsigned long)(s / 3600));
+    else
+        snprintf(out, n, "%lud", (unsigned long)(s / 86400));
+}
+
+static void statusBar(const char *title)
+{
+    SSD1306Wire &d = *display;
+    d.setFont(ArialMT_Plain_10);
+    d.setTextAlignment(TEXT_ALIGN_LEFT);
+    d.drawString(0, 0, title);
+    const char *bar = design.bar;
+    int x = 128;
+    int p = batteryPercent();
+    char b[12];
+    d.setTextAlignment(TEXT_ALIGN_RIGHT);
+    if (strchr(bar, 'i')) { // Akku-Symbol
+        d.drawRect(x - 18, 2, 15, 8);
+        d.fillRect(x - 3, 4, 2, 4);
+        if (p > 0)
+            d.fillRect(x - 16, 4, (p * 11) / 100 + 1, 4);
+        x -= 20;
+    }
+    int titleEnd = d.getStringWidth(title) + 4;
+    const char order[] = {'p', 'm', 'k'};
+    for (char c : order) {
+        if (!strchr(bar, c))
+            continue;
+        if (c == 'p') {
+            if (p < 0)
+                snprintf(b, sizeof(b), "USB");
+            else
+                snprintf(b, sizeof(b), "%d%%", p);
+        } else if (c == 'm') {
+            snprintf(b, sizeof(b), "N%d", msgCount());
+        } else {
+            snprintf(b, sizeof(b), "K%d", nodeCount());
+        }
+        int w = d.getStringWidth(b);
+        if (x - w < titleEnd)
+            break;
+        d.drawString(x, 0, b);
+        x -= w + 4;
+    }
+    d.drawHorizontalLine(0, 12, 128);
+    for (int i = 0; i < nSeq; i++) { // Seitenpunkte
+        int px = 64 - nSeq * 4 + i * 8 + 4;
+        if (seq[i] == page)
+            d.fillCircle(px, 62, 1);
+        else
+            d.setPixel(px, 62);
+    }
+}
+
+static void drawStart()
+{
+    SSD1306Wire &d = *display;
+    statusBar("ThinkKira SX");
+    d.setTextAlignment(TEXT_ALIGN_CENTER);
+    int y = 14;
+    char l[80];
+    for (const char *w = design.start; *w && y < 54; w++) {
+        d.setFont(ArialMT_Plain_10);
+        l[0] = 0;
+        switch (*w) {
+        case 'n':
+            d.setFont(ArialMT_Plain_16);
+            d.drawString(64, y, myName());
+            y += 18;
+            continue;
+        case 'k':
+            snprintf(l, sizeof(l), "Knoten: %d", nodeCount());
+            break;
+        case 'm':
+            snprintf(l, sizeof(l), "Nachrichten: %d", msgCount());
+            break;
+        case 'l':
+            if (msgCount()) {
+                const KiraMessage &m = kiraMessages->get(0);
+                snprintf(l, sizeof(l), "%s: %s", m.outgoing ? "Ich" : nameOf(m.from), m.text);
+            } else
+                snprintf(l, sizeof(l), "keine Nachricht");
+            break;
+        case 's': {
+            const HeardPacket &h = radioStats().heard[0];
+            if (h.atMs)
+                snprintf(l, sizeof(l), "%s %d dBm", nameOf(h.from), h.rssi);
+            else
+                snprintf(l, sizeof(l), "noch kein Signal");
+            break;
+        }
+        case 'b':
+            if (batteryPercent() < 0)
+                snprintf(l, sizeof(l), "Akku: keiner (USB)");
+            else
+                snprintf(l, sizeof(l), "Akku: %.2f V  %d%%", batteryVolts(), batteryPercent());
+            break;
+        case 'u': {
+            uint32_t up = millis() / 60000;
+            snprintf(l, sizeof(l), "Laufzeit: %luh%02lum", (unsigned long)(up / 60), (unsigned long)(up % 60));
+            break;
+        }
+        case 'h':
+            snprintf(l, sizeof(l), "lang drücken = Ping");
+            break;
+        }
+        if (l[0]) {
+            d.drawString(64, y, l);
+            y += 12;
+        }
+    }
+}
+
+static void drawMsgs()
+{
+    SSD1306Wire &d = *display;
+    if (quickMode) {
+        statusBar("Antwort wählen");
+        d.setTextAlignment(TEXT_ALIGN_LEFT);
+        int first = quickSel > 3 ? quickSel - 3 : 0;
+        for (int i = 0; i < 4 && first + i < nQuick(); i++) {
+            int idx = first + i;
+            int y = 14 + i * 11;
+            if (idx == quickSel) {
+                d.fillRect(0, y, 128, 11);
+                d.setColor(BLACK);
+                d.drawString(2, y - 1, quick(idx));
+                d.setColor(WHITE);
+            } else {
+                d.drawString(2, y - 1, quick(idx));
+            }
+        }
+        return;
+    }
+    statusBar("Nachrichten");
+    d.setTextAlignment(TEXT_ALIGN_LEFT);
+    if (msgCount() == 0) {
+        d.drawString(0, 16, "Noch keine Nachrichten.");
+        d.drawString(0, 34, "lang drücken = Antwort");
+        return;
+    }
+    int y = 13; // neueste Nachricht groß, darunter ältere
+    for (int i = 0; i < msgCount() && y < 52; i++) {
+        const KiraMessage &m = kiraMessages->get(i);
+        char head[48], a[8];
+        age(a, sizeof(a), (millis() - m.atMs) / 1000);
+        snprintf(head, sizeof(head), "%s (%s)", m.outgoing ? "Ich" : nameOf(m.from), a);
+        d.drawString(0, y, head);
+        y += 10;
+        if (i == 0) {
+            d.drawStringMaxWidth(0, y, 128, m.text);
+            uint16_t w = d.getStringWidth(m.text); // Zeilen grob schätzen
+            y += 10 * (1 + w / 128);
+        } else {
+            d.drawString(6, y, m.text);
+            y += 10;
+        }
+    }
+}
+
+static void drawNodes()
+{
+    SSD1306Wire &d = *display;
+    statusBar("Knoten");
+    d.setTextAlignment(TEXT_ALIGN_LEFT);
+    int n = nodeCount();
+    if (n == 0) {
+        d.drawString(0, 16, "Noch niemand gehört.");
+        return;
+    }
+    if (scroll > n - 1)
+        scroll = 0;
+    for (int i = 0; i < 4 && scroll + i < n; i++) {
+        meshtastic_NodeInfoLite *k = nodeAt(scroll + i);
+        if (!k)
+            break;
+        char a[8], r[20];
+        age(a, sizeof(a), sinceLastSeen(k));
+        if (k->has_hops_away && k->hops_away > 0)
+            snprintf(r, sizeof(r), "%uH %s", (unsigned)k->hops_away, a);
+        else
+            snprintf(r, sizeof(r), "%.0fdB %s", k->snr, a);
+        int y = 13 + i * 12;
+        d.setTextAlignment(TEXT_ALIGN_LEFT);
+        d.drawString(0, y, nameOf(k->num));
+        d.setTextAlignment(TEXT_ALIGN_RIGHT);
+        d.drawString(128, y, r);
+    }
+}
+
+static void drawStatus()
+{
+    SSD1306Wire &d = *display;
+    statusBar("Status");
+    d.setTextAlignment(TEXT_ALIGN_LEFT);
+    char l[64];
+    snprintf(l, sizeof(l), "v%s  %s", THINKKIRA_VERSION, radioModeName(settings().radioMode));
+    d.drawString(0, 13, l);
+    float mhz = RadioLibInterface::instance ? RadioLibInterface::instance->getFreq() : 0;
+    snprintf(l, sizeof(l), "%.3f MHz  %d dBm", mhz, (int)config.lora.tx_power);
+    d.drawString(0, 24, l);
+    RadioCounters c = radioCounters();
+    snprintf(l, sizeof(l), "Duty %.1f%%  TX %lu RX %lu", airTime ? airTime->utilizationTXPercent() : 0.0f,
+             (unsigned long)c.txGood, (unsigned long)c.rxGood);
+    d.drawString(0, 35, l);
+    uint32_t up = millis() / 60000;
+    snprintf(l, sizeof(l), "Akku %.2f V  Lauf %luh%02lum", batteryVolts(), (unsigned long)(up / 60),
+             (unsigned long)(up % 60));
+    d.drawString(0, 46, l);
+}
+
+static void draw()
+{
+    SSD1306Wire &d = *display;
+    d.clear();
+    d.setColor(WHITE);
+    if (holdMs >= 1500) {
+        d.setTextAlignment(TEXT_ALIGN_CENTER);
+        d.setFont(ArialMT_Plain_16);
+        d.drawString(64, 14, "Ausschalten");
+        d.setFont(ArialMT_Plain_10);
+        d.drawString(64, 34, "weiter halten …");
+        uint32_t held = holdMs - 1500 > 2000 ? 2000 : holdMs - 1500;
+        d.drawRect(4, 50, 120, 8);
+        d.fillRect(4, 50, held * 120 / 2000, 8);
+    } else if (millis() < toastUntil) {
+        d.setTextAlignment(TEXT_ALIGN_CENTER);
+        d.setFont(ArialMT_Plain_16);
+        d.drawStringMaxWidth(64, 18, 124, toast);
+    } else {
+        switch (page) {
+        case P_START:
+            drawStart();
+            break;
+        case P_MSGS:
+            drawMsgs();
+            break;
+        case P_NODES:
+            drawNodes();
+            break;
+        case P_STATUS:
+            drawStatus();
+            break;
+        }
+    }
+    d.display();
+}
+
+static void shortPress()
+{
+    bool wasOff = !screenOn;
+    wake();
+    if (wasOff)
+        return; // erster Druck weckt nur
+    if (quickMode) {
+        quickSel = (quickSel + 1) % nQuick();
+    } else if (page == P_NODES && nodeCount() > 4 && scroll + 4 < nodeCount()) {
+        scroll += 4;
+    } else {
+        scroll = 0;
+        int i = 0;
+        while (i < nSeq && seq[i] != page)
+            i++;
+        page = seq[(i + 1) % nSeq];
+    }
+    lastDraw = 0;
+}
+
+static void longPress()
+{
+    bool wasOff = !screenOn;
+    wake();
+    if (wasOff)
+        return;
+    if (page == P_MSGS) {
+        if (!quickMode) {
+            quickMode = true;
+            quickSel = 0;
+        } else {
+            quickMode = false;
+            if (quickSel == nQuick() - 1)
+                return; // Zurück
+            message(sendText(quick(quickSel)) ? "Gesendet" : "Senden geht nicht");
+        }
+    } else if (page == P_START || page == P_STATUS) {
+        message(sendPing() ? "Ping gesendet" : "Senden geht nicht");
+    }
+    lastDraw = 0;
+}
+
+static void powerOff()
+{
+    SSD1306Wire &d = *display;
+    d.clear();
+    d.setTextAlignment(TEXT_ALIGN_CENTER);
+    d.setFont(ArialMT_Plain_16);
+    d.drawString(64, 14, "Aus");
+    d.setFont(ArialMT_Plain_10);
+    d.drawString(64, 38, "PRG drücken = an");
+    d.display();
+    delay(1200);
+    d.displayOff();
+    shutdownAtMsec = millis() + 300;
+}
+
+// Taste PRG (GPIO 0): kurz / lang / sehr lang
+static constexpr uint32_t LONG_MS = 600;
+static constexpr uint32_t OFF_MS = 3500;
+
+class OledThread : public concurrency::OSThread
+{
+  public:
+    OledThread() : OSThread("KiraOled", 20) {}
+
+  protected:
+    int32_t runOnce() override
+    {
+        buttonLoop();
+        uiLoop();
+        return 20;
+    }
+
+  private:
+    bool btnDown = false;
+    bool offDone = false;
+    uint32_t btnSince = 0;
+
+    void holding(uint32_t ms)
+    {
+        if (ms >= 1500)
+            wake();
+        if ((ms >= 1500) != (holdMs >= 1500) || ms >= 1500)
+            lastDraw = 0;
+        holdMs = ms;
+    }
+
+    void buttonLoop()
+    {
+        bool down = digitalRead(BUTTON_PIN) == LOW;
+        uint32_t now = millis();
+        if (down && !btnDown) {
+            btnDown = true;
+            btnSince = now;
+        } else if (down && btnDown) {
+            uint32_t held = now - btnSince;
+            holding(held);
+            if (held >= OFF_MS && !offDone) {
+                offDone = true;
+                LOG_INFO("[Kira] Ausschalten (PRG)");
+                powerOff();
+            }
+        } else if (!down && btnDown) {
+            btnDown = false;
+            uint32_t held = now - btnSince;
+            holding(0);
+            if (held < 40 || offDone)
+                return; // Prellen
+            if (held < LONG_MS)
+                shortPress();
+            else if (held < 1500)
+                longPress();
+            // 1,5–3,5 s: Ausschalten abgebrochen
+        }
+    }
+
+    void uiLoop()
+    {
+        if (offDone)
+            return;
+        // neue Nachricht: Bildschirm an, Nachrichtenseite zeigen
+        if (msgCount()) {
+            const KiraMessage &m = kiraMessages->get(0);
+            if (!m.outgoing && m.atMs != lastMsgAt) {
+                lastMsgAt = m.atMs;
+                wake();
+                quickMode = false;
+                if (enabled(P_MSGS))
+                    page = P_MSGS;
+                lastDraw = 0;
+            }
+        }
+        uint32_t off = screenOffMs();
+        if (screenOn && off && millis() - lastInput > off && holdMs == 0) {
+            display->displayOff();
+            screenOn = false;
+            quickMode = false;
+        }
+        if (screenOn && millis() - lastDraw > 250) {
+            lastDraw = millis();
+            draw();
+        }
+    }
+};
+
+void oledSetup()
+{
+    loadDesign();
+    pinMode(BUTTON_PIN, INPUT_PULLUP);
+    // VEXT (Strom fürs OLED) und RESET_OLED macht schon main.cpp
+    display = new SSD1306Wire(0x3c, I2C_SDA, I2C_SCL, GEOMETRY_128_64);
+    display->init();
+    display->flipScreenVertically();
+    display->clear();
+    display->setTextAlignment(TEXT_ALIGN_CENTER);
+    display->setFont(ArialMT_Plain_16);
+    display->drawString(64, 16, "ThinkKira SX");
+    display->setFont(ArialMT_Plain_10);
+    display->drawString(64, 38, "v" THINKKIRA_VERSION);
+    display->display();
+    lastInput = millis();
+    if (msgCount())
+        lastMsgAt = kiraMessages->get(0).atMs;
+    designChanged();
+    new OledThread();
+}
+
+} // namespace ThinkKira
+#endif

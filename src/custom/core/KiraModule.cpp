@@ -23,6 +23,9 @@
 #include "KiraLang.h"
 #include "KiraLive.h"
 #include "KiraWifi.h"
+#ifdef THINKKIRA_SX
+#include "custom/ui/KiraOled.h"
+#endif
 #include "PowerStatus.h"
 #include "MeshService.h"
 #include "NodeDB.h"
@@ -929,8 +932,11 @@ void setupModule()
 #if CUSTOM_FEATURE_RADIO_STATS
     new KiraStatsModule();
 #endif
-#if defined(MESHTASTIC_INCLUDE_INKHUD)
+#if defined(MESHTASTIC_INCLUDE_INKHUD) || defined(THINKKIRA_SX)
     kiraMessages = new KiraMessageModule();
+#endif
+#ifdef THINKKIRA_SX
+    oledSetup(); // eigene OLED-Oberfläche wie 0.1.3
 #endif
     new KiraNav();
     new KiraWaypointRx();
