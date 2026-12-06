@@ -70,12 +70,11 @@ Meshnology legt keine Anleitung bei. Die Schritte unten passen zu den Teilen im 
 | 2 | Grüne Schale | Rückseite, nimmt den Akku auf |
 | 3 | Schwarze Trennplatte mit Rillen | kommt zwischen Akku und Board |
 | 4 | Akku 3,7 V, 3000 mAh, mit Stecker | Stromversorgung |
-| 5 | Schaumstoffpolster | hält den Akku fest |
-| 6 | 3 Schrauben | Gehäuse verschrauben |
-| 7 | 3 Ringe | Unterlegring für die Antenne |
-| 8 | Schraubendreher | Werkzeug |
-| 9 | Antenne 868 MHz (SMA) | LoRa-Funk |
-| 10 | Kabel, kleine Antenne (Heltec-Box), Stiftleisten | **nicht nötig** (Reserve, Stiftleisten nur zum Löten) |
+| 5 | 3 Schrauben | Gehäuse verschrauben |
+| 6 | 3 Ringe | Unterlegring für die Antenne |
+| 7 | Schraubendreher | Werkzeug |
+| 8 | Antenne 868 MHz (SMA) | LoRa-Funk |
+| 9 | Kabel, kleine Antenne (Heltec-Box), Stiftleisten | **nicht nötig** (Reserve, Stiftleisten nur zum Löten) |
 
 > ⚠️ **Nie ohne LoRa-Antenne einschalten.** Senden ohne Antenne kann den Funkteil (bis 28 dBm) sofort zerstören.
 > Deshalb die Antenne **zuerst** aufschrauben und erst dann den Akku einstecken oder USB anschließen.
@@ -84,7 +83,7 @@ Meshnology legt keine Anleitung bei. Die Schritte unten passen zu den Teilen im 
 
 ![Schritt 1: Antenne zuerst](images/zusammenbau-antenne.png)
 
-1. **Antenne aufschrauben:** Einen Ring (7) auf die SMA-Buchse am Rahmen legen, dann die Antenne (9) aufschrauben,
+1. **Antenne aufschrauben:** Einen Ring (6) auf die SMA-Buchse am Rahmen legen, dann die Antenne (8) aufschrauben,
    nur handfest. Die übrigen Ringe sind Ersatz.
 2. **Kabel prüfen:** Das dünne Antennenkabel innen muss fest auf dem kleinen Stecker am Board sitzen und darf
    nicht geknickt sein. Nicht daran ziehen.
@@ -96,10 +95,10 @@ Meshnology legt keine Anleitung bei. Die Schritte unten passen zu den Teilen im 
    Im Zweifel nicht einstecken. Das Display kann jetzt kurz angehen, das ist normal.
 4. **Trennplatte auflegen:** Die schwarze Trennplatte (3) auf die Rückseite des Boards legen.
    Das Akkukabel seitlich vorbeiführen, nicht einklemmen.
-5. **Akku auflegen:** Akku (4) auf die Trennplatte legen, das Schaumstoffpolster (5) dahinter.
+5. **Akku auflegen:** Akku (4) auf die Trennplatte legen.
 6. **Zusammensetzen:** Grüne Schale (2) aufsetzen und andrücken, bis alles bündig sitzt.
    Kein Kabel darf dazwischen hängen.
-7. **Verschrauben:** Die 3 Schrauben (6) von der grünen Seite eindrehen. Nur leicht anziehen (Kunststoff).
+7. **Verschrauben:** Die 3 Schrauben (5) von der grünen Seite eindrehen. Nur leicht anziehen (Kunststoff).
 8. **Test:** USB-C anstecken. Das Display oder die LED geht an, der Akku lädt über USB.
 
 Tasten: **PRG** halten + **RST** kurz drücken = Download-Modus (siehe „Installieren“).
