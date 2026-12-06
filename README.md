@@ -55,6 +55,41 @@ So könnte die Anzeige aussehen (Entwürfe):
 | Web-Flasher über devsven.de (`firmware.php`) | vorbereitet |
 | Alle Funktionen oben | geplant |
 
+## Zusammenbau
+
+Das Kit kommt in Einzelteilen. Die Schritte folgen der Gehäuse-Anleitung von Heltec (WiFi LoRa 32 V4 Shell Kit).
+Meshnology legt keine eigene Anleitung bei. Weicht dein Gehäuse ab, gilt die Reihenfolge sinngemäß.
+
+**Teile:** Board, Gehäuse (Ober- und Unterteil, Bodenplatte, Tasten), Akku 3000 mAh mit SH1.25-Stecker,
+LoRa-Antenne 868 MHz mit IPEX-Adapterkabel, Schrauben. Werkzeug: kleiner Kreuzschlitz-Schraubendreher, evtl. Pinzette.
+
+> ⚠️ **Nie ohne LoRa-Antenne einschalten.** Senden ohne Antenne kann den Funkteil (bis 28 dBm) sofort zerstören.
+> Deshalb den Akku erst einstecken, wenn die Antenne angeschlossen ist, und vorher kein USB-Kabel anstecken.
+
+1. **Antennen-Adapterkabel einbauen:** Die Buchse des Adapterkabels von innen durch das Loch oben links im Gehäuse stecken
+   und mit der Mutter bzw. Schraube festziehen.
+2. **Antennenkabel ans Board:** Den kleinen IPEX-Stecker gerade auf die **LoRa-Buchse** des Boards drücken, bis er hörbar einrastet
+   (nicht schräg, nicht ziehen). Die zweite IPEX-Buchse ist für WLAN/Bluetooth (2,4 GHz), dort die flache
+   Klebeantenne anstecken, falls dabei.
+3. **Tasten einsetzen:** Die beiden Kunststofftasten von innen in die Öffnungen legen (Pinzette hilft).
+   Sie sitzen über den Tastern **RST** und **PRG** am Board.
+4. **Akku vorbereiten:** Akku in die Bodenplatte bzw. das Akkufach legen, das Kabel durch das Loch nach oben führen,
+   dann die Bodenplatte festschrauben.
+5. **Polarität prüfen:** Rotes Kabel = Plus. Mit der Markierung (+) am Akku-Anschluss des Boards vergleichen.
+   Bei Fremd-Akkus ist der Stecker manchmal vertauscht. Im Zweifel nicht einstecken.
+6. **Akku anstecken:** Den Akkustecker (SH1.25, 2-polig) in die Akku-Buchse auf der **Unterseite** des Boards stecken.
+   Ein GNSS-Modul (nicht im Kit) käme jetzt an die 8-polige GNSS-Buchse, ebenfalls unten.
+7. **Board einsetzen:** Board mit dem Display nach vorne einlegen, so dass USB-C an der Öffnung sitzt. Kabel nicht
+   einklemmen. Board mit den kleinen Schrauben befestigen (nur leicht anziehen, Kunststoff).
+8. **Gehäuse schließen:** Oberteil aufsetzen und hinten mit den drei Schrauben verschließen.
+9. **Antenne aufschrauben:** Die 868-MHz-Antenne außen auf die Buchse schrauben, nur handfest.
+10. **Test:** USB-C anstecken. Das Display oder die LED sollte angehen, der Akku lädt über USB.
+
+Hinweis: Die Tasten bleiben bedienbar. **PRG** halten + **RST** kurz drücken = Download-Modus (siehe „Installieren“).
+
+Quellen: [Heltec Shell Kit Installation Guide](https://manuals.plus/heltec/wifi-lora-32-v4-shell-kit-manual),
+[Heltec WiFi LoRa 32 V4 Expansion Kit](https://heltec.org/project/wifi-lora-32-v4-expansion-housing).
+
 ## Installieren
 
 ![Weg der Firmware: GitHub Release → devsven.de → Gerät, Updates per WLAN](images/update-weg.png)
