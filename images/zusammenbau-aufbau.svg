@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="470" viewBox="0 0 760 470" font-family="DejaVu Sans, Arial, sans-serif">
+<rect width="760" height="470" fill="#fff"/>
+<defs><marker id="a" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#57606a"/></marker></defs>
+<text x="20" y="30" font-size="18" font-weight="700" fill="#24292f">Aufbau von vorne nach hinten</text>
+<!-- antenna + ring -->
+<rect x="190" y="50" width="12" height="70" rx="6" fill="#111"/>
+<ellipse cx="196" cy="128" rx="16" ry="5" fill="none" stroke="#c9a227" stroke-width="4"/>
+<text x="230" y="80" font-size="13" fill="#24292f"><tspan font-weight="700">9</tspan> Antenne + <tspan font-weight="700">7</tspan> Ring</text>
+<text x="230" y="98" font-size="12" fill="#57606a">auf die SMA-Buchse schrauben</text>
+<!-- layer frame -->
+<g transform="translate(80,150)"><path d="M0,30 L300,30 L360,0 L60,0 z" fill="#2b2b2b"/><rect x="104" y="-8" width="22" height="14" fill="#c9a227"/></g>
+<text x="470" y="170" font-size="13" fill="#24292f"><tspan font-weight="700">1</tspan> Rahmen mit Board (Display vorne)</text>
+<!-- divider -->
+<g transform="translate(80,220)"><path d="M0,22 L300,22 L360,0 L60,0 z" fill="#555"/></g>
+<text x="470" y="236" font-size="13" fill="#24292f"><tspan font-weight="700">3</tspan> Trennplatte (zwischen Akku und Board)</text>
+<!-- battery -->
+<g transform="translate(110,280)"><path d="M0,30 L240,30 L290,0 L50,0 z" fill="#e9f5c9" stroke="#57606a"/></g>
+<text x="470" y="298" font-size="13" fill="#24292f"><tspan font-weight="700">4</tspan> Akku (vorher anstecken)</text>
+<!-- foam -->
+<g transform="translate(120,335)"><path d="M0,18 L220,18 L265,0 L45,0 z" fill="#f6f8fa" stroke="#bbb"/></g>
+<text x="470" y="350" font-size="13" fill="#24292f"><tspan font-weight="700">5</tspan> Schaumstoffpolster</text>
+<!-- green shell -->
+<g transform="translate(80,375)"><path d="M0,34 L300,34 L360,0 L60,0 z" fill="#1d8a78"/></g>
+<text x="470" y="396" font-size="13" fill="#24292f"><tspan font-weight="700">2</tspan> Grüne Schale</text>
+<g fill="#8c959f"><rect x="105" y="425" width="5" height="26"/><rect x="345" y="425" width="5" height="26"/><rect x="395" y="425" width="5" height="26"/></g>
+<text x="470" y="445" font-size="13" fill="#24292f"><tspan font-weight="700">6</tspan> 3 Schrauben von hinten</text>
+<line x1="40" y1="60" x2="40" y2="440" stroke="#57606a" stroke-width="2" marker-end="url(#a)"/>
+<text x="30" y="250" font-size="11" fill="#57606a" transform="rotate(-90 30 250)" text-anchor="middle">vorne → hinten</text>
+</svg>
