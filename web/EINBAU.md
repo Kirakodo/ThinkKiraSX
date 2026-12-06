@@ -13,7 +13,16 @@ Test: `https://devsven.de/_scripts/php/keylink/thinkkirasx/firmware.php?asset=ma
 
 Upload nur über die Sitzung „DevSven Page“ und mit Svens Freigabe.
 
-Nötig: HTTPS, PHP mit cURL und ausgehendem HTTPS zu github.com.
+Nötig: HTTPS, PHP mit cURL und ausgehendem HTTPS zu github.com und api.github.com.
+
+**Token (Repo ist privat):** Neben `firmware.php` eine Datei `token.php` ablegen:
+```php
+<?php return 'github_pat_…';
+```
+Token: GitHub → Settings → Developer settings → Fine-grained tokens → nur Repo `Kirakodo/ThinkKiraSX`,
+Recht **Contents: Read-only**. Die Datei liegt nur auf dem Server, nie im Repo. Ohne `token.php` nutzt
+`firmware.php` die öffentlichen Links (geht nur, wenn das Repo öffentlich ist).
+Test mit Token: `…/firmware.php?releases` liefert `[]` oder eine Liste (nicht 502).
 
 ## 2. Karten im Key-Ordner `SUBPAGES/keylink/ThinkKiraSX/`
 

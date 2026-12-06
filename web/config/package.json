@@ -1,0 +1,14 @@
+{
+  "name": "thinkkira-sx-web",
+  "private": true,
+  "version": "0.1.0",
+  "description": "ThinkKiraSX Web-Dateien für devsven.de (Loader)",
+  "license": "GPL-3.0-only",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "esp-web-tools": "10.5.2"
+  }
+}

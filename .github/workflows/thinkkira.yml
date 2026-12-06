@@ -36,6 +36,13 @@ jobs:
       - name: Firmware bauen
         if: steps.check.outputs.ok == 'true'
         run: pio run -e "$PIO_ENV"
+      - uses: actions/setup-node@v4
+        if: hashFiles('web/config/package.json') != ''
+        with:
+          node-version: "22"
+      - name: Web-Dateien (Loader) bauen
+        if: hashFiles('web/config/package.json') != ''
+        run: cd web/config && npm ci --ignore-scripts && npm run build
       - name: Firmware als Artefakt
         if: steps.check.outputs.ok == 'true'
         uses: actions/upload-artifact@v4
@@ -43,4 +50,5 @@ jobs:
           name: thinkkira-sx-firmware
           path: |
             .pio/build/${{ env.PIO_ENV }}/firmware*.bin
+            web/config/dist/thinkkira-*
           if-no-files-found: warn

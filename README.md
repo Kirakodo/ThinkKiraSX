@@ -52,7 +52,7 @@ So könnte die Anzeige aussehen (Entwürfe):
 |---|---|
 | Build über GitHub Actions (inkl. `factory.bin`) | fertig |
 | Release-Ablauf (Tag `v*` → Release mit Firmware + `manifest.json`) | fertig |
-| Web-Flasher über devsven.de (`firmware.php`) | vorbereitet |
+| Loader auf devsven.de (Installieren, ältere Versionen, `firmware.php` mit Token fürs private Repo) | fertig, braucht erstes Release |
 | Front-End V4.2/V4.3 erkennen und schalten, Sendeleistung umrechnen | 0.1.0 |
 | Kira-Funk: 869,525 MHz, SF11, BW 250 kHz, max. 27 dBm, Duty Cycle 10 %/h | 0.1.0 |
 | Nachrichten an alle, Schnellantworten, Weiterleiten über bis zu 3 Geräte | 0.1.0 |
