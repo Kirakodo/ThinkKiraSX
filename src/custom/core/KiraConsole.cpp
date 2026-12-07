@@ -34,6 +34,16 @@ uint32_t gpsNextSearchMs()
 {
     return 0;
 }
+// schnelles GPS gab es für Navigation, Karte und Track (nur M5)
+void gpsFastFor(uint32_t) {}
+bool gpsFast()
+{
+    return false;
+}
+bool gpsTrackOnly()
+{
+    return false;
+}
 #endif
 
 #if CUSTOM_FEATURE_SERIAL_CONSOLE
