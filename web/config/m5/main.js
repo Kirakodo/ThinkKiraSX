@@ -101,6 +101,8 @@ async function connect(kind, port = null) {
     state.wifi = null;
     state.wifiSaved = state.wifiSavedBuf = null;
     state.wifiSavedAsked = false;
+    state.ap = null;
+    state.apAsked = false;
     state.wifiEdit = null;
     state.bootLog = state.bootLogBuf = null;
 
@@ -364,6 +366,12 @@ function onKiraPacket(p) {
   if (kind === "LD") {
     // LEDs: LD|an|maske|herzschlag (ab 0.8.26)
     state.led = { on: a === "1", mask: +b, beat: rest[0] === "1" };
+    renderSoon();
+    return;
+  }
+  if (kind === "AP") {
+    // WLAN-Zugangspunkt: AP|modus|name|status
+    state.ap = { mode: +a, ssid: b ?? "", status: rest.join("|") };
     renderSoon();
     return;
   }
@@ -723,10 +731,58 @@ function pageConfig(section) {
       tkHidden(tkHide(section), TK_HIDE_WHY[section]),
       section === "network" ? hint("„Netze suchen“ lässt das Gerät die WLAN-Netze in der Nähe suchen (dauert ein paar Sekunden). Ist WLAN an, ist Bluetooth aus.") : null,
       section === "network" && state.wifi ? wifiStatusLine() : null,
+      section === "network" ? apBox() : null,
       section === "network" ? savedWifiBox() : null,
       renderMessage(schema, msg, section === "network" ? { custom: { wifiSsid: ssidPicker }, skip: tkHide(section) } : { skip: tkHide(section) }),
       btn("Speichern", () => saveConfig(section), "primary", "fa-save"),
     ),
+  );
+}
+
+// WLAN-Zugangspunkt (SX): Normal, Access Point (eigenes WLAN ohne Router) oder Expander (eigenes WLAN, Internet über das eingestellte)
+function apBox() {
+  if (!state.kira) return null;
+  if (!state.ap && !state.apAsked) {
+    state.apAsked = true;
+    setTimeout(() => kiraSend("ap"), 0);
+  }
+  const ap = state.ap;
+  if (!ap) return el("div", { class: "small text-muted mb-3" }, "WLAN-Modus wird gelesen …");
+  const MODES = [
+    [0, "Normal", "Das Gerät verbindet sich nur mit dem eingestellten WLAN (oder WLAN ist aus)."],
+    [1, "Access Point", "Das Gerät macht ein eigenes WLAN ohne Router. Handy oder PC verbinden sich damit, der Konfigurator geht dann per WLAN unter https://192.168.4.1. Bluetooth bleibt an, das eingestellte WLAN wird ausgeschaltet."],
+    [2, "Expander", "Das Gerät hängt am eingestellten WLAN (unten) und gibt dessen Internet über ein eigenes WLAN weiter, z. B. für den Garten. Langsamer als ein echter Repeater (ESP32), für Handy und Messenger reicht es."],
+  ];
+  const sel = el("select", { id: "tk-apmode", class: "form-select form-select-sm" });
+  MODES.forEach(([n, name]) => sel.append(el("option", { value: String(n), selected: n === ap.mode ? "" : null }, name)));
+  const info = el("div", { class: "form-text mb-2" });
+  const showInfo = () => (info.textContent = MODES[+sel.value][2]);
+  sel.addEventListener("change", showInfo);
+  showInfo();
+  const name = el("input", { type: "text", id: "tk-apssid", class: "form-control form-control-sm", maxlength: "32", value: ap.ssid });
+  const pw = el("input", { type: "password", id: "tk-appsk", class: "form-control form-control-sm", maxlength: "63", placeholder: "leer = unverändert (Vorgabe: thinkkira)" });
+  const save = async () => {
+    const ssid = name.value.trim();
+    if (!ssid || ssid.length > 32 || ssid.includes("|")) return toast("Bitte einen WLAN-Namen eingeben (höchstens 32 Zeichen, ohne |).", true);
+    if (pw.value && (pw.value.length < 8 || pw.value.length > 63 || pw.value.includes("|"))) return toast("Das Passwort muss 8 bis 63 Zeichen haben (ohne |).", true);
+    if (+sel.value === 2 && !state.config.network?.wifiSsid) return toast("Für den Expander zuerst unten das WLAN eintragen und speichern.", true);
+    if (await kiraSend(`ap|${sel.value}|${ssid === ap.ssid ? "" : ssid}|${pw.value}`)) toast("Gespeichert. Das Gerät startet neu – danach bitte neu verbinden.");
+  };
+  return el(
+    "div",
+    { class: "border rounded p-2 mb-3" },
+    el("div", { class: "small fw-bold mb-1" }, "WLAN-Modus"),
+    el("div", { class: "small mb-2" }, `Jetzt: ${MODES[ap.mode]?.[1] ?? "?"}` + (ap.mode ? ` · ${ap.ssid} · ${ap.status}` : "")),
+    el("div", { class: "mb-1" }, sel),
+    info,
+    el(
+      "div",
+      { class: "row g-2 mb-2" },
+      el("div", { class: "col-sm-6" }, el("label", { class: "form-label small mb-1", for: "tk-apssid" }, "Name des eigenen WLANs"), name),
+      el("div", { class: "col-sm-6" }, el("label", { class: "form-label small mb-1", for: "tk-appsk" }, "Passwort"), pw),
+    ),
+    btn("WLAN-Modus speichern", save, "primary", "fa-save"),
+    hint("Bitte das Passwort ändern: Wer im eigenen WLAN ist, kann das Gerät einstellen. Am Gerät: Einstellungen → WLAN-Modus."),
   );
 }
 
