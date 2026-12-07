@@ -256,6 +256,17 @@ static void onNetworkConnected()
 #endif
 }
 
+#ifdef THINKKIRA
+// ThinkKira: eigener Access Point ohne Router (WLAN-Station aus) – Webserver und API trotzdem starten
+void kiraNetServices()
+{
+#if !MESHTASTIC_EXCLUDE_WEBSERVER
+    createSSLCert();
+#endif
+    onNetworkConnected();
+}
+#endif
+
 static int32_t reconnectWiFi()
 {
     const char *wifiName = config.network.wifi_ssid;

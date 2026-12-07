@@ -20,6 +20,7 @@
 #include "custom/core/KiraLang.h"
 #include "custom/core/KiraLed.h"
 #include "custom/core/KiraLive.h"
+#include "custom/core/KiraWifi.h"
 #include "PowerFSM.h"
 #include "custom/features.h"
 #include "main.h"
@@ -247,7 +248,11 @@ static bool wifiUp()
 
 static void wifiText(char *b, size_t n)
 {
-    if (!config.network.wifi_enabled)
+    if (settings().apMode == AP_ONLY)
+        snprintf(b, n, tr("AP: %s").c_str(), apSsid().c_str());
+    else if (settings().apMode == AP_EXPANDER)
+        snprintf(b, n, tr("Expander: %s").c_str(), wifiUp() ? config.network.wifi_ssid : tr("sucht").c_str());
+    else if (!config.network.wifi_enabled)
         snprintf(b, n, "%s", tr("WLAN: aus").c_str());
     else if (!config.network.wifi_ssid[0])
         snprintf(b, n, "%s", tr("WLAN: kein Netz eingetragen").c_str());
@@ -308,7 +313,7 @@ struct Menu {
 };
 static std::vector<Menu> menus;
 static uint32_t checkingSince = 0; // „Update suchen“ gedrückt: Ergebnis kurz anzeigen
-static char toast[40] = "";
+static char toast[112] = "";
 static uint32_t toastUntil = 0;
 static uint32_t holdMs = 0;
 static int scroll = 0;
@@ -946,6 +951,31 @@ static void openPageMenu()
                                }
                                pushMenu(r);
                            }});
+        m.items.push_back({"WLAN-Modus", []() {
+                               Menu w;
+                               w.title = "WLAN-Modus";
+                               const char *names[] = {"Normal", "Access Point", "Expander"};
+                               for (int i = 0; i < 3; i++) {
+                                   std::string l = std::string(settings().apMode == i ? "* " : "") + tr(names[i]);
+                                   w.items.push_back({l, [i]() {
+                                                          std::string err;
+                                                          closeMenus();
+                                                          if (!setApMode((uint8_t)i, nullptr, nullptr, err)) {
+                                                              message(i == AP_EXPANDER ? "WLAN im Konfigurator eintragen" : "Geht nicht", 4000);
+                                                              return;
+                                                          }
+                                                          message("Neustart …", 3000);
+                                                          rebootAtMsec = millis() + 3000;
+                                                      }});
+                               }
+                               w.items.push_back({"Zugang anzeigen", []() {
+                                                      closeMenus();
+                                                      static char b[120];
+                                                      snprintf(b, sizeof(b), "%s / %s", apSsid().c_str(), apPassword().c_str()); // Name / Passwort
+                                                      message(b, 8000);
+                                                  }});
+                               pushMenu(w);
+                           }});
         m.items.push_back({"Bildschirm aus nach", []() {
                                Menu b;
                                b.title = "Bildschirm aus";
@@ -1258,6 +1288,11 @@ class OledThread : public concurrency::OSThread
         if (offDone)
             return;
         updateAutoCheck(); // mit WLAN: 10 s nach dem Verbinden, dann alle 12 h
+        static uint32_t lastWifiTick = 0;
+        if (millis() - lastWifiTick >= 1000) { // gemerkte WLANs, Access Point / Expander
+            lastWifiTick = millis();
+            wifiTick();
+        }
         // SOS: Countdown, dann wiederholt senden
         if (sos == SOS_COUNT) {
             wake();

@@ -4,11 +4,14 @@
 #include "FSCommon.h"
 #include "NodeDB.h"
 #include "SPILock.h"
+#include "KiraSettings.h"
 #include "configuration.h"
 #include "main.h"
 #if HAS_WIFI
 #include "mesh/wifi/WiFiAPClient.h"
 #include <WiFi.h>
+#include <esp_netif.h>
+#include <esp_wifi.h>
 #endif
 #include <string.h>
 
@@ -193,9 +196,146 @@ std::string wifiCurrent()
 // Bis 0.8.13 wurde stattdessen nach WLANs gesucht; die Suche scheiterte aber fast immer, weil Meshtastic
 // währenddessen ständig neu verbindet (ESP32: Suche geht nicht, solange die Station verbindet).
 // Der Wechsel gilt erst nur im Speicher; gespeichert wird das WLAN erst, wenn die Verbindung steht.
+// ---------------------------------------------------------------- Zugangspunkt (Access Point / Expander)
+
+const char *apModeName(uint8_t m)
+{
+    return m == AP_ONLY ? "Access Point" : m == AP_EXPANDER ? "Expander" : "aus";
+}
+
+std::string apSsid()
+{
+    if (settings().apSsid[0])
+        return settings().apSsid;
+    char b[24];
+    snprintf(b, sizeof(b), "ThinkKira-%04x", nodeDB ? (unsigned)(nodeDB->getNodeNum() & 0xffff) : 0u);
+    return b;
+}
+
+std::string apPassword()
+{
+    return settings().apPsk[0] ? settings().apPsk : "thinkkira";
+}
+
+#if HAS_WIFI
+static bool apUp = false, natUp = false;
+#endif
+
+std::string apStatus()
+{
+    uint8_t m = settings().apMode;
+    if (!m)
+        return "aus";
+#if HAS_WIFI
+    if (!apUp)
+        return "startet …";
+    char b[64];
+    int n = WiFi.softAPgetStationNum();
+    snprintf(b, sizeof(b), "an, %d %s, %s", n, n == 1 ? "Gerät" : "Geräte", WiFi.softAPIP().toString().c_str());
+    std::string r = b;
+    if (m == AP_EXPANDER)
+        r += natUp ? ", Internet ok" : ", wartet auf WLAN";
+    return r;
+#else
+    return "kein WLAN";
+#endif
+}
+
+bool setApMode(uint8_t m, const char *ssid, const char *psk, std::string &err)
+{
+    Settings &s = settings();
+    if (m > AP_EXPANDER) {
+        err = "Modus 0–2";
+        return false;
+    }
+    if (ssid && *ssid && (strlen(ssid) >= sizeof(s.apSsid) || strpbrk(ssid, "|\n"))) {
+        err = "Name 1–32 Zeichen ohne |";
+        return false;
+    }
+    if (psk && *psk && (strlen(psk) < 8 || strlen(psk) >= sizeof(s.apPsk) || strpbrk(psk, "|\n"))) {
+        err = "Passwort 8–63 Zeichen ohne |";
+        return false;
+    }
+    if (m == AP_EXPANDER && !config.network.wifi_ssid[0]) {
+        err = "Für den Expander zuerst das WLAN eintragen (Konfigurator → WLAN)";
+        return false;
+    }
+    if (ssid && *ssid)
+        strcpy(s.apSsid, ssid);
+    if (psk && *psk)
+        strcpy(s.apPsk, psk);
+    s.apMode = m;
+    saveSettings();
+    // Access Point allein: WLAN-Station aus (sonst sucht Meshtastic dauernd ein Netz). Expander: Station an.
+    if (m == AP_ONLY && config.network.wifi_enabled)
+        config.network.wifi_enabled = false;
+    else if (m == AP_EXPANDER)
+        config.network.wifi_enabled = true;
+    nodeDB->saveToDisk(SEGMENT_CONFIG);
+    LOG_INFO("[Kira] WLAN-Zugangspunkt -> %s (%s)", apModeName(m), apSsid().c_str());
+    return true;
+}
+
+#if HAS_WIFI
+// Expander: Weiterleitung (NAT) ins eingestellte WLAN und dessen DNS an die eigenen Geräte verteilen
+static void startNat()
+{
+    esp_netif_t *ap = esp_netif_get_handle_from_ifkey("WIFI_AP_DEF");
+    esp_netif_t *sta = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
+    if (!ap || !sta) {
+        LOG_WARN("[Kira] Expander: Netzschnittstellen fehlen");
+        return;
+    }
+    esp_netif_dns_info_t dns;
+    if (esp_netif_get_dns_info(sta, ESP_NETIF_DNS_MAIN, &dns) == ESP_OK) {
+        esp_netif_dhcps_stop(ap);
+        esp_netif_set_dns_info(ap, ESP_NETIF_DNS_MAIN, &dns);
+        uint8_t offerDns = 0x02; // OFFER_DNS (dhcpserver_options.h)
+        esp_netif_dhcps_option(ap, ESP_NETIF_OP_SET, ESP_NETIF_DOMAIN_NAME_SERVER, &offerDns, sizeof(offerDns));
+        esp_netif_dhcps_start(ap);
+    }
+#if CONFIG_LWIP_IPV4_NAPT
+    esp_err_t e = esp_netif_napt_enable(ap);
+    LOG_INFO("[Kira] Expander: Weiterleitung %s", e == ESP_OK ? "an" : "fehlgeschlagen");
+    natUp = e == ESP_OK;
+#else
+    LOG_WARN("[Kira] Expander: Firmware ohne NAT gebaut");
+#endif
+}
+
+static void apTick()
+{
+    uint8_t m = settings().apMode;
+    if (!m)
+        return;
+    if (!apUp) {
+        if (millis() < 8000) // Meshtastic richtet das WLAN zuerst ein
+            return;
+        std::string ssid = apSsid(), pw = apPassword();
+        if (!WiFi.softAP(ssid.c_str(), pw.c_str())) {
+            LOG_WARN("[Kira] Access Point %s startet nicht", ssid.c_str());
+            return;
+        }
+        WiFi.setSleep(false); // als Zugangspunkt kein Funk-Stromsparen
+        apUp = true;
+        LOG_INFO("[Kira] %s %s an, Adresse %s", apModeName(m), ssid.c_str(), WiFi.softAPIP().toString().c_str());
+        if (m == AP_ONLY)
+            kiraNetServices(); // Konfigurator per WLAN: https://192.168.4.1
+    }
+    if (m == AP_EXPANDER && !natUp && WiFi.status() == WL_CONNECTED) {
+        static uint32_t lastTry = 0;
+        if (!lastTry || millis() - lastTry > 30000) {
+            lastTry = millis() | 1;
+            startNat();
+        }
+    }
+}
+#endif
+
 void wifiTick()
 {
 #if HAS_WIFI
+    apTick();
     static bool wasUp = false, switched = false;
     static uint32_t downSince = 0;
     static int next = 0;

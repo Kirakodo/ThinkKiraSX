@@ -228,6 +228,25 @@ void KiraModule::handleLocal(char *cmd)
         }
         replyNow(("WL|" + std::to_string(settings().wifiLoc) + "|" + wifiLocStatus()).c_str());
     }
+    // ap / ap|modus|name|passwort: WLAN-Zugangspunkt (SX) → AP|modus|name|status; leere Felder bleiben, Neustart bei Änderung
+    else if (!strcmp(cmd, "ap") || !strncmp(cmd, "ap|", 3)) {
+        if (cmd[2] == '|') {
+            char *f[3] = {nullptr};
+            char *p = cmd + 3;
+            for (int i = 0; i < 3 && p; i++) {
+                f[i] = p;
+                p = i < 2 ? strchr(p, '|') : nullptr; // Passwort darf | nicht enthalten, Rest der Zeile
+                if (p)
+                    *p++ = 0;
+            }
+            std::string err;
+            if (!setApMode((uint8_t)atoi(f[0]), f[1], f[2], err))
+                reply(("err|WLAN-Zugangspunkt: " + err).c_str());
+            else
+                rebootAtMsec = millis() + 3000;
+        }
+        reply(("AP|" + std::to_string(settings().apMode) + "|" + apSsid() + "|" + apStatus()).c_str());
+    }
     // led / led|an|maske|herzschlag: LED-Einstellungen (ab 0.8.26) → LD|an|maske|herzschlag
     else if (!strcmp(cmd, "led") || !strncmp(cmd, "led|", 4)) {
         if (cmd[3] == '|') {

@@ -62,6 +62,10 @@ struct Settings {
     // l Bluetooth, k Knoten online, m ungelesene Nachrichten, r Funkmodus
     char bar[16] = "n|mgwlvcB";
     uint8_t uiRev = 0; // wird bei Designer-Änderung erhöht, die Oberfläche zeichnet dann neu (nicht gespeichert)
+    // WLAN-Zugangspunkt (SX): 0 aus, 1 Access Point (eigenes WLAN ohne Router), 2 Expander (verstärkt das eingestellte WLAN)
+    uint8_t apMode = 0;
+    char apSsid[33] = ""; // leer = „ThinkKira-xxxx“
+    char apPsk[64] = "";  // leer = Vorgabe „thinkkira“
     char replies[170] = "OK;Ja;Nein;Bin unterwegs;Komme gleich;Alles gut;Wo bist du?;Brauche Hilfe";
 };
 

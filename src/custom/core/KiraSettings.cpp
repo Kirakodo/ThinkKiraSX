@@ -93,6 +93,12 @@ static void parseLine(char *s)
         strcpy(current.sosUrl2, val);
     else if (!strcmp(key, "sosurl3") && strlen(val) < sizeof(current.sosUrl3))
         strcpy(current.sosUrl3, val);
+    else if (!strcmp(key, "apmode"))
+        current.apMode = (uint8_t)(atoi(val) % 3);
+    else if (!strcmp(key, "apssid") && strlen(val) < sizeof(current.apSsid))
+        strcpy(current.apSsid, val);
+    else if (!strcmp(key, "appsk") && strlen(val) < sizeof(current.apPsk))
+        strcpy(current.apPsk, val);
     else if (!strcmp(key, "livename") && strlen(val) < sizeof(current.liveName))
         strcpy(current.liveName, val);
     else if (!strcmp(key, "sosmig"))
@@ -313,6 +319,7 @@ bool saveSettings()
     f.printf("mapfollow=%u\npagemig=%u\nsosmig=%u\ngpsrest=%u\nwifiloc=%u\n", (unsigned)current.mapFollow, (unsigned)current.pagesMig,
              (unsigned)current.sosMig, (unsigned)current.gpsRest, (unsigned)current.wifiLoc);
     f.printf("lightoff=%u\n", (unsigned)current.lightOff);
+    f.printf("apmode=%u\napssid=%s\nappsk=%s\n", (unsigned)current.apMode, current.apSsid, current.apPsk);
     f.printf("live=%u\nliveevery=%u\nliveurl=%s\nlivename=%s\n", (unsigned)current.liveOn, (unsigned)current.liveEvery, current.liveUrl,
              current.liveName);
     f.close();

@@ -18,5 +18,15 @@ bool wifiSet(int i, const char *ssid, const char *psk, bool keepPsk); // i < 0: 
 std::string wifiCurrent();                 // verbundenes WLAN, sonst leer
 std::string wifiSavedBlob();              // alle gemerkten WLANs „ssid<TAB>psk\n…“ (für den Updater)
 bool wifiUseSaved();                       // kein WLAN eingestellt: erstes gemerktes übernehmen; false = keins da
+
+// Zugangspunkt: 0 aus, 1 Access Point (eigenes WLAN ohne Router), 2 Expander (eigenes WLAN, Internet über das eingestellte)
+enum ApMode : uint8_t { AP_OFF = 0, AP_ONLY = 1, AP_EXPANDER = 2 };
+const char *apModeName(uint8_t m);  // „aus“, „Access Point“, „Expander“
+std::string apSsid();               // Name des eigenen WLANs
+std::string apPassword();           // Passwort des eigenen WLANs
+std::string apStatus();             // z. B. „an, 2 Geräte, 192.168.4.1“
+// Speichert Modus/Name/Passwort (leer = unverändert) und stellt das WLAN passend; false + err bei ungültigen Werten.
+// Danach ist ein Neustart nötig (macht der Aufrufer).
+bool setApMode(uint8_t m, const char *ssid, const char *psk, std::string &err);
 } // namespace ThinkKira
 #endif

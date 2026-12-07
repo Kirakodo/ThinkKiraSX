@@ -22,6 +22,9 @@ bool initWifi();
 void deinitWifi();
 
 bool isWifiAvailable();
+#ifdef THINKKIRA
+void kiraNetServices(); // Access Point ohne Router: Webserver/API starten
+#endif
 
 uint8_t getWifiDisconnectReason();
 
