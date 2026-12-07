@@ -1,37 +1,46 @@
 # ThinkKiraSX
 
-Eigene Firmware für das **LoRa V4 Kit** (Meshnology, = Heltec WiFi LoRa 32 V4, SX1262 + ESP32-S3).
+Eigene Firmware für das **LoRa V4 Kit** (Meshnology, = Heltec WiFi LoRa 32 V4, SX1262 + ESP32-S3, OLED 128×64).
 
-> **Stand: v0.7.0 (7.12.2026).** LED-Hinweise, Bildschirmschoner mit Uhr, Reichweitentest-Ergebnisse, SOS, Energie sparen, Englisch, Nachrichten und Favoriten, Rollen, Update per WLAN, Designer, Kira-Funk oder Meshtastic.
+> **Stand: v0.7.0 (7.12.2026).** Funkt mit den ThinkKira-M5-Geräten (Kira-Funk) oder im Meshtastic-Netz. Eigene OLED-Oberfläche, Rollen, SOS, Update per WLAN.
+
+Basiert auf [ThinkKiraM5](https://github.com/Kirakodo/ThinkKiraM5) (Meshtastic-Fork), angepasst an das V4-Board. Ohne GPS.
 
 ## Funktionen
 
-Ab 0.2.0 basiert ThinkKiraSX auf dem Code von [ThinkKiraM5](https://github.com/Kirakodo/ThinkKiraM5) (Meshtastic-Fork) und funkt mit den M5-Geräten.
-
 - **Funk:** Kira-Funk (wie beim M5) oder Meshtastic, umschaltbar. Bis 27 dBm, EU-Grenzen werden eingehalten.
-- **Nachrichten und Knoten:** wie Meshtastic, Anzeige auf dem OLED.
-- **WLAN:** merkt sich Netze, Konfigurator auch per WLAN oder Bluetooth.
-- **Webseite:** Loader und Konfigurator auf devsven.de.
-- **Rollen:** Handgerät, Repeater/Basis oder Gateway zu Hause, im Konfigurator unter Gerät.
-- **SOS:** Startseite → lang → „SOS senden“ (5 s Countdown, ohne Position). Lang drücken beendet.
-- **Energie und Sprache:** Einstellungen → lang → „Energie“ (Normal/Sparen) oder „Sprache“ (Deutsch/English).
-- **Update per WLAN:** am Gerät Status → lang drücken → „Update suchen“. Mit WLAN prüft es auch selbst alle 12 h.
+- **Rollen:** Handgerät, Repeater/Basis (z. B. Solar) oder Gateway zu Hause (WLAN). Im Konfigurator oder am Gerät.
+- **Nachrichten:** lesen in voller Länge, Schnellantworten an alle oder an einen Knoten, private Nachrichten markiert.
+- **Knoten:** Liste mit Signal und Alter, Favoriten bleiben beim Neustart.
+- **SOS:** 5 s Countdown, dann alle 30 s ins Funknetz (ohne Position), optional an Webhooks. Fremdes SOS wird groß angezeigt.
+- **Anzeige:** Seiten Start, Nachrichten, Knoten, Status, Einstellungen. Statuszeile mit Uhrzeit, Akku, WLAN, Funk. Bildschirmschoner mit Uhr. Deutsch oder Englisch.
+- **Energie:** Normal oder Sparen (Schlafmodus, Funk und Taste wecken). Hinweis bei schwachem Akku, LED-Hinweise.
+- **Update per WLAN:** am Gerät „Update suchen“. Mit WLAN prüft es auch selbst alle 12 h. Schlägt es fehl, läuft die alte Version weiter.
+- **Webseite (devsven.de):** Loader, Konfigurator (USB, Bluetooth, WLAN) und Designer.
 
 ## Bedienung (Taste PRG)
 
-Kurz = weiter, doppelt = zurück, lang = Menü öffnen / auswählen, 3,5 s halten = aus.
-Seiten: Start, Nachrichten, Knoten, Status, Einstellungen (im Designer anpassbar).
+| Drücken | Wirkung |
+|---|---|
+| kurz | nächste Seite / nächster Eintrag |
+| doppelt | vorherige Seite / Menü zurück |
+| lang (0,6 s) | Menü öffnen / auswählen |
+| 3,5 s halten | ausschalten (PRG drücken = wieder an) |
+
+Die Taste RST startet das Gerät neu. Seiten, Startseite, Statuszeile und Schnellantworten stellst du im Designer ein.
 
 ## Installieren
 
 > ⚠️ Zuerst die LoRa-Antenne aufschrauben. Nie ohne Antenne einschalten.
 
 1. In Chrome oder Edge **https://devsven.de/Key/ThinkKiraSX** öffnen → **Loader**.
-2. Gerät per USB-C anschließen, „Installieren / Aktualisieren“ klicken. Von 0.1.x auf 0.2.0 wird das Gerät einmal komplett gelöscht (hakt der Loader selbst an).
+2. Gerät per USB-C anschließen, „Installieren / Aktualisieren“ klicken. Von 0.1.x wird das Gerät einmal komplett gelöscht (hakt der Loader selbst an).
 3. Wird es nicht gefunden: **PRG** halten, **RST** kurz drücken, noch einmal versuchen.
+
+Danach kommen Updates per WLAN (Einstellungen → lang → „Update suchen“) oder wieder über den Loader.
 
 ## Mehr
 
-[Zusammenbau](https://github.com/Kirakodo/ThinkKiraSX/blob/main/docs/ZUSAMMENBAU.md) · [Hardware](https://github.com/Kirakodo/ThinkKiraSX/blob/main/docs/HARDWARE.md) · [Geplant](https://github.com/Kirakodo/ThinkKiraSX/blob/main/docs/PLAN.md) · USB-Befehle: `kira help` (115200 Baud)
+[Zusammenbau](https://github.com/Kirakodo/ThinkKiraSX/blob/main/docs/ZUSAMMENBAU.md) · [Hardware](https://github.com/Kirakodo/ThinkKiraSX/blob/main/docs/HARDWARE.md) · [Stand und Plan](https://github.com/Kirakodo/ThinkKiraSX/blob/main/docs/PLAN.md) · USB-Befehle: `kira help` (115200 Baud)
 
 Lizenz: GPL-3.0

@@ -1,22 +1,21 @@
-# Geplante Funktionen
+# Stand und Plan
 
-Vorbild ist [ThinkKiraM5](https://github.com/Kirakodo/ThinkKiraM5), angepasst an das V4-Board. Noch ist nichts davon umgesetzt.
+Vorbild ist [ThinkKiraM5](https://github.com/Kirakodo/ThinkKiraM5), angepasst an das V4-Board (ohne GPS).
 
-- **Funk:** Kira-Funk (eigenes Netz) oder Meshtastic-kompatibel, umschaltbar. Front-End wird automatisch erkannt (V4.2/V4.3), Sendeleistung bis 28 dBm, EU868-Grenzen (Leistung, Duty Cycle) werden eingehalten.
-- **Nachrichten:** senden und empfangen, Schnellantworten, Knotenliste mit Favoriten.
-- **Anzeige:** eigene Oberfläche für das OLED 128×64 mit Seiten (Start, Nachrichten, Knoten, Status, Einstellungen), Statuszeile (Akku, Funk, WLAN, Uhrzeit), Bildschirm aus nach Zeit. Deutsch oder Englisch.
-- **Bedienung mit einer Taste (PRG):** kurz = nächste Seite, lang = Menü/auswählen, sehr lang = SOS oder Ausschalten.
-- **Akku:** Spannung und Prozent auf dem Bildschirm, Laden über USB oder Solar, Energieprofile wie beim M5 (Automatik, Wandern, Basis, Nur Nachrichten, Maximal sparen), Deep Sleep mit Wecken durch Funk.
-- **Position (nur mit GNSS-Modul am GNSS-Port):** eigene Position senden, Navigation zu Wegpunkten und Knoten, Tracks.
-- **SOS:** ins Funknetz und an eigene Webhooks, Live-Standort geht automatisch an.
-- **Live-Standort:** sendet die Position per WLAN an die Live-Seite. Nach jedem Neustart aus.
-- **WLAN:** merkt sich mehrere Netze und verbindet sich automatisch.
-- **Update per WLAN:** Gerät prüft selbst auf neue Releases und aktualisiert sich. Schlägt ein Update fehl, läuft die alte Version weiter.
-- **Webseite:** Loader (installieren, ältere Versionen), Designer (Bildschirm gestalten), Konfigurator per USB, Bluetooth oder WLAN.
-So könnte die Anzeige aussehen (Entwürfe):
+## Umgesetzt (bis v0.7.0)
 
-| Startseite | Nachrichten | SOS |
-|---|---|---|
-| ![Startseite](../images/screen-start.png) | ![Nachrichten](../images/screen-messages.png) | ![SOS](../images/screen-sos.png) |
+| Version | Inhalt |
+|---|---|
+| 0.1.x | erste eigene Firmware, Loader, Designer, Konfigurator |
+| 0.2.x | Umbau auf den M5-Code: Kira-Funk oder Meshtastic, eigene OLED-Oberfläche, Bedienung mit PRG, schlanker ohne GPS/Sensoren |
+| 0.3.0 | Rollen (Handgerät, Repeater/Basis, Gateway), Update per WLAN |
+| 0.4.0 | Seite Einstellungen, Statuszeile mit Uhrzeit/WLAN/Funk, neue Bausteine im Designer |
+| 0.5.0 | Nachrichten lesen und beantworten, Knoten-Favoriten, Akku-Hinweis |
+| 0.6.0 | SOS, Energie sparen, Englisch |
+| 0.7.0 | LED-Hinweise, Bildschirmschoner mit Uhr, Ergebnisse vom Reichweitentest |
 
-- **USB-Befehle:** `kira help`, `kira info`, `kira reboot`.
+## Offen
+
+- Alles am Gerät testen und Fehler beheben (0.7.x).
+- Position nur mit GNSS-Modul am GNSS-Port: Navigation, Tracks, SOS mit Standort (derzeit nicht geplant).
+- 1.0.0, wenn alles stabil läuft.
