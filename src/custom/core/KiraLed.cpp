@@ -21,6 +21,15 @@ static void blink(int n, int onMs = 60)
         delay(onMs);
         io.digitalWrite(PCA_LED_NOTIFICATION, LOW);
     }
+#elif defined(THINKKIRA_SX) && defined(LED_POWER)
+    // SX: weiße LED (GPIO 35), die sonst der Meshtastic-Herzschlag nutzt
+    for (int i = 0; i < n; i++) {
+        if (i)
+            delay(120);
+        digitalWrite(LED_POWER, LED_STATE_ON);
+        delay(onMs);
+        digitalWrite(LED_POWER, LED_STATE_ON ^ 1);
+    }
 #endif
 }
 

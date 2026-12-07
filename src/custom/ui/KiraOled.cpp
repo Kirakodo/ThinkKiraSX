@@ -18,6 +18,7 @@
 #include "custom/core/KiraSettings.h"
 #include "custom/core/KiraUpdate.h"
 #include "custom/core/KiraLang.h"
+#include "custom/core/KiraLed.h"
 #include "custom/core/KiraLive.h"
 #include "PowerFSM.h"
 #include "custom/features.h"
@@ -327,9 +328,14 @@ static uint32_t screenOffMs()
     return s >= 0x7fffffffUL / 1000 ? 0 : s * 1000UL; // sehr groß = nie aus
 }
 
+static bool saverOn = false; // Bildschirmschoner (Uhr, gedimmt) statt schwarz
 static void wake()
 {
     lastInput = millis();
+    if (saverOn && display) {
+        saverOn = false;
+        display->setContrast(0xCF);
+    }
     if (!screenOn && display) {
         display->displayOn();
         screenOn = true;
@@ -897,6 +903,20 @@ static void openPageMenu()
         }
     } else if (page == P_STATUS) {
         m.title = "Status";
+        if (radioStats().range[0].atMs)
+            m.items.push_back({"Test-Ergebnisse", []() {
+                                   Menu r;
+                                   r.title = "Test-Ergebnisse";
+                                   r.raw = true;
+                                   for (const RangeResult &x : radioStats().range) {
+                                       if (!x.atMs)
+                                           break;
+                                       char l[64];
+                                       snprintf(l, sizeof(l), "%s %d/%d dBm", nameOf(x.from), x.rssiThem, x.rssiUs);
+                                       r.items.push_back({l, []() {}});
+                                   }
+                                   pushMenu(r);
+                               }});
         m.items.push_back({"Reichweitentest", []() {
                                closeMenus();
                                message(kiraModule && kiraModule->sendPing() ? "Test gesendet" : "Geht gerade nicht");
@@ -936,6 +956,12 @@ static void openPageMenu()
                                    b.items.push_back({names[i], [v]() { setScreen(v); }});
                                }
                                pushMenu(b);
+                           }});
+        m.items.push_back({settings().saver ? "Schoner ausschalten" : "Schoner: Uhr", []() {
+                               settings().saver = settings().saver ? 0 : 1;
+                               saveSettings();
+                               closeMenus();
+                               message(settings().saver ? "Schoner: Uhr" : "Schoner: aus");
                            }});
         m.items.push_back({"Energie", []() {
                                Menu e;
@@ -1003,7 +1029,22 @@ static void draw()
     SSD1306Wire &d = *display;
     d.clear();
     d.setColor(WHITE);
-    if (holdMs >= 1500) {
+    if (saverOn && holdMs < 1500 && sos == SOS_OFF) {
+        // alle 30 s an eine andere Stelle, damit nichts einbrennt
+        uint32_t slot = millis() / 30000;
+        int x = 20 + (int)((slot * 37) % 88), y = (int)((slot * 23) % 40);
+        char t[8];
+        d.setTextAlignment(TEXT_ALIGN_CENTER);
+        d.setFont(ArialMT_Plain_16);
+        clockText(t, sizeof(t));
+        d.drawString(x, y, t);
+        if (kiraMessages && kiraMessages->unread()) {
+            d.setFont(ArialMT_Plain_10);
+            char n[24];
+            snprintf(n, sizeof(n), tr("%d neu").c_str(), kiraMessages->unread());
+            d.drawString(x, y + 18, n);
+        }
+    } else if (holdMs >= 1500) {
         d.setTextAlignment(TEXT_ALIGN_CENTER);
         d.setFont(ArialMT_Plain_16);
         d.drawString(64, 14, tr("Ausschalten").c_str());
@@ -1044,7 +1085,7 @@ static void draw()
 
 static void shortPress()
 {
-    bool wasOff = !screenOn;
+    bool wasOff = !screenOn || saverOn;
     wake();
     if (sos == SOS_COUNT) { // jede Taste bricht den Countdown ab
         sos = SOS_OFF;
@@ -1072,7 +1113,7 @@ static void shortPress()
 
 static void doublePress()
 {
-    bool wasOff = !screenOn;
+    bool wasOff = !screenOn || saverOn;
     wake();
     if (sos == SOS_COUNT) { // jede Taste bricht den Countdown ab
         sos = SOS_OFF;
@@ -1097,7 +1138,7 @@ static void doublePress()
 
 static void longPress()
 {
-    bool wasOff = !screenOn;
+    bool wasOff = !screenOn || saverOn;
     wake();
     if (sos == SOS_COUNT) { // jede Taste bricht den Countdown ab
         sos = SOS_OFF;
@@ -1293,12 +1334,24 @@ class OledThread : public concurrency::OSThread
             }
         }
         uint32_t off = screenOffMs();
-        if (screenOn && off && millis() - lastInput > off && holdMs == 0) {
-            display->displayOff();
-            screenOn = false;
+        if (screenOn && !saverOn && off && millis() - lastInput > off && holdMs == 0) {
             menus.clear();
+            if (settings().saver) { // Schoner: Uhr gedimmt, springt gegen Einbrennen
+                saverOn = true;
+                display->setContrast(1);
+                lastDraw = 0;
+            } else {
+                display->displayOff();
+                screenOn = false;
+            }
         }
-        if (screenOn && millis() - lastDraw > 250) {
+        static uint32_t lastLed = 0;
+        if (millis() - lastLed >= 1000) {
+            lastLed = millis();
+            bool sosIn = kiraMessages && kiraMessages->sos().active && millis() - kiraMessages->sos().atMs < 30 * 60 * 1000UL;
+            ledTick(sos == SOS_ACTIVE || sosIn, false);
+        }
+        if (screenOn && millis() - lastDraw > (saverOn ? 5000u : 250u)) {
             lastDraw = millis();
             draw();
         }
