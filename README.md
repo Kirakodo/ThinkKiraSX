@@ -2,7 +2,7 @@
 
 Eigene Firmware für das **LoRa V4 Kit** (Meshnology, = Heltec WiFi LoRa 32 V4, SX1262 + ESP32-S3).
 
-> **Stand: v0.3.0 (6.12.2026).** Rollen Handgerät, Repeater/Basis und Gateway (im Konfigurator), Update per WLAN, Bedienung mit PRG und Menüs, Designer, Kira-Funk oder Meshtastic.
+> **Stand: v0.4.0 (7.12.2026).** Seite Einstellungen am Gerät, Statuszeile mit Uhrzeit/WLAN/Funk, neue Startseiten-Bausteine, Rollen, Update per WLAN, Bedienung mit PRG und Menüs, Designer, Kira-Funk oder Meshtastic.
 
 ## Funktionen
 
@@ -18,7 +18,7 @@ Ab 0.2.0 basiert ThinkKiraSX auf dem Code von [ThinkKiraM5](https://github.com/K
 ## Bedienung (Taste PRG)
 
 Kurz = weiter, doppelt = zurück, lang = Menü öffnen / auswählen, 3,5 s halten = aus.
-Seiten: Start, Nachrichten, Knoten, Status (im Designer anpassbar).
+Seiten: Start, Nachrichten, Knoten, Status, Einstellungen (im Designer anpassbar).
 
 ## Installieren
 
