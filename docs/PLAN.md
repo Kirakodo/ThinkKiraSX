@@ -2,7 +2,7 @@
 
 Vorbild ist [ThinkKiraM5](https://github.com/Kirakodo/ThinkKiraM5), angepasst an das V4-Board (ohne GPS).
 
-## Umgesetzt (bis v0.7.0)
+## Umgesetzt (bis v0.7.1)
 
 | Version | Inhalt |
 |---|---|
@@ -13,6 +13,7 @@ Vorbild ist [ThinkKiraM5](https://github.com/Kirakodo/ThinkKiraM5), angepasst an
 | 0.5.0 | Nachrichten lesen und beantworten, Knoten-Favoriten, Akku-Hinweis |
 | 0.6.0 | SOS, Energie sparen, Englisch |
 | 0.7.0 | LED-Hinweise, Bildschirmschoner mit Uhr, Ergebnisse vom Reichweitentest |
+| 0.7.1 | Designer wie bei ThinkKiraGAT: per USB oder Bluetooth |
 
 ## Offen
 
