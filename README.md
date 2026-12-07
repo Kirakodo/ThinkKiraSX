@@ -2,7 +2,7 @@
 
 Eigene Firmware für das **LoRa V4 Kit** (Meshnology, = Heltec WiFi LoRa 32 V4, SX1262 + ESP32-S3).
 
-> **Stand: v0.6.0 (7.12.2026).** SOS, Energie sparen, Englisch, Nachrichten lesen und beantworten, Favoriten, Seite Einstellungen, Rollen, Update per WLAN, Designer, Kira-Funk oder Meshtastic.
+> **Stand: v0.7.0 (7.12.2026).** LED-Hinweise, Bildschirmschoner mit Uhr, Reichweitentest-Ergebnisse, SOS, Energie sparen, Englisch, Nachrichten und Favoriten, Rollen, Update per WLAN, Designer, Kira-Funk oder Meshtastic.
 
 ## Funktionen
 
