@@ -4,7 +4,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import "./shim.js";
 import "./i18n.js";
-import { openSharedPoint } from "./shared-wp.js";
 import "./style.css";
 import { MeshDevice, Protobuf } from "@meshtastic/core";
 import { TransportSerial as TransportWebSerial } from "./serial.js";
@@ -14,8 +13,6 @@ import { create, toJson, fromJson, clone } from "@bufbuild/protobuf";
 import { renderMessage, el, group, fehlerText, deFehler } from "./form.js";
 import { SECTION_LABELS, humanize } from "./labels.js";
 import { deviceBar, showMsg } from "./devicebar.js";
-import { MapUpload, isTkm } from "./mapupload.js";
-import { parseUi, parseTipsText, pickFile } from "./designer.js";
 
 const P = Protobuf;
 const STATUS_CONFIGURED = 7;
@@ -97,8 +94,6 @@ async function connect(kind, port = null) {
     state.live = null;
   state.wifiLoc = null;
     state.wifiLoc = null;
-    state.alarms = null;
-    state.alarmsDraft = null;
     state.boot = null;
     state.kiraStats = null;
     state.kiraStatsAsked = false;
@@ -107,13 +102,6 @@ async function connect(kind, port = null) {
     state.wifiSaved = state.wifiSavedBuf = null;
     state.wifiSavedAsked = false;
     state.wifiEdit = null;
-    state.ui = null;
-    state.menuText = state.menuBuf = null;
-    state.tips = state.tipsBuf = null;
-    state.devWps = state.wpBuf = null;
-    state.wpAsked = false;
-    state.mapInfo = undefined;
-    state.mapAsked = false;
     state.bootLog = state.bootLogBuf = null;
 
     device.events.onDeviceStatus.subscribe((s) => {
@@ -127,9 +115,6 @@ async function connect(kind, port = null) {
         setStatus("verbunden");
         kiraSend(`time|${Math.floor(Date.now() / 1000)}`); // Uhr des Geräts nach dem PC stellen
         kiraSend("get");
-        kiraSend("ui");
-        kiraSend("mg");
-        kiraSend("tg");
       }
       else if (s === 2 && state.device === device && !state.closing) {
         // Gerät weg (Kabel gezogen, Neustart, Bluetooth aus): aufräumen
@@ -240,14 +225,9 @@ function resetConnection(status) {
   state.sosX = null;
   state.sosXDraft = null;
   state.live = null;
-  state.alarms = null;
-  state.alarmsDraft = null;
   state.kiraStats = null;
   state.wifiNets = null;
   state.wifiScanning = false;
-  state.ui = null;
-  state.menuText = state.menuBuf = null;
-  state.tips = state.tipsBuf = null;
   setStatus(status);
 }
 
@@ -367,128 +347,6 @@ async function restoreBackup(file) {
   });
 }
 
-// ---------- Wegpunkte / GPX ----------
-
-
-
-// ---------- Offline-Karte ----------
-const FALLBACK_MAPS = [{ name: "potsdam-ludwigsfelde", title: "Potsdam – Ludwigsfelde", kind: "region", bbox: [52.26, 12.95, 52.45, 13.32] }];
-
-// Verzeichnis der Karten (Release „karten“) einmal laden
-function loadMapList() {
-  if (state.mapList !== undefined) return;
-  state.mapList = null;
-  fetch(firmwareUrl() + "?maps=1")
-    .then((r) => (r.ok ? r.json() : Promise.reject()))
-    .then((j) => {
-      state.mapList = Array.isArray(j.maps) && j.maps.length ? j.maps : null;
-      renderSoon();
-    })
-    .catch(() => {});
-}
-
-// Kleinste Karte, die die eigene Position enthält (Detailregion vor Raster)
-function mapForPosition(list) {
-  const p = state.nodes.get(state.myNodeNum)?.position;
-  if (!p?.latitudeI) return null;
-  const lat = p.latitudeI * 1e-7,
-    lon = p.longitudeI * 1e-7;
-  const hits = list.filter((m) => lat >= m.bbox[0] && lat <= m.bbox[2] && lon >= m.bbox[1] && lon <= m.bbox[3]);
-  const rank = (m) => ({ full: 0, region: 1 })[m.kind] ?? 2;
-  hits.sort((a, b) => rank(a) - rank(b) || (a.bbox[2] - a.bbox[0]) * (a.bbox[3] - a.bbox[1]) - (b.bbox[2] - b.bbox[0]) * (b.bbox[3] - b.bbox[1]));
-  return hits[0] ?? null;
-}
-
-function mapPicker() {
-  loadMapList();
-  const list = state.mapList || FALLBACK_MAPS;
-  const here = mapForPosition(list);
-  if (!state.mapPick || !list.some((m) => m.name === state.mapPick)) state.mapPick = (here ?? list[0]).name;
-  const sel = el("select", { class: "form-select form-select-sm mb-2", "aria-label": "Karte", onchange: (e) => (state.mapPick = e.target.value) });
-  const kb = (m) => (m.bytes ? " (" + Math.round(m.bytes / 1024) + " KB)" : "");
-  // Je Bundesland eine Gruppe (Feld „land“ im Verzeichnis); darin zuerst „Alle Wege“, dann Städte/Gebiete, dann Übersicht
-  const DETAIL = ["", "nur Hauptstraßen", "Straßen und Feldwege", "alle Wege"];
-  const KIND = { full: ["Alle Wege", 0], region: ["Stadt/Gebiet", 1] };
-  const kindOf = (m) => KIND[m.kind] ?? ["Übersicht", 2];
-  const byLand = new Map();
-  for (const m of list) {
-    const land = m.land ?? "Weitere";
-    if (!byLand.has(land)) byLand.set(land, []);
-    byLand.get(land).push(m);
-  }
-  const lands = [...byLand.keys()].sort((x, y) => (x === "Weitere") - (y === "Weitere") || x.localeCompare(y, "de"));
-  for (const land of lands) {
-    const g = el("optgroup", { label: land });
-    const ms = byLand.get(land).sort((x, y) => kindOf(x)[1] - kindOf(y)[1] || x.title.localeCompare(y.title, "de"));
-    for (const m of ms) {
-      const detail = m.kind !== "full" && DETAIL[m.level] ? " – " + DETAIL[m.level] : "";
-      g.append(el("option", { value: m.name }, (here && m.name === here.name ? "📍 " : "") + kindOf(m)[0] + ": " + m.title + detail + kb(m)));
-    }
-    sel.append(g);
-  }
-  sel.value = state.mapPick;
-  return el(
-    "div",
-    {},
-    sel,
-    here ? el("div", { class: "small text-muted mb-2" }, "📍 = passt zur aktuellen Position des Geräts") : null,
-  );
-}
-// Kartenübertragung (gemeinsam mit der Karte, siehe mapupload.js)
-const mapper = new MapUpload(() => state.device, () => state.myNodeNum);
-
-const firmwareUrl = () => root?.dataset.firmware || "/_scripts/php/keylink/thinkkira/firmware.php";
-
-function diagText() {
-  const g = state.diag;
-  if (!g) return "keine Diagnose";
-  return `Empfangen: ${g.frames} Datenblöcke, ${g.packets} Pakete, ${g.kira} ThinkKira-Antworten (zuletzt: ${g.lastKira ?? "–"})` + (g.logs.length ? "\nGeräte-Log:\n" + g.logs.join("\n") : "");
-}
-
-async function uploadMap(bytes, label) {
-  if (!state.device) return toast("Bitte zuerst das Gerät verbinden.", true);
-  if (state.status !== "verbunden") return toast("Das Gerät verbindet sich noch. Bitte warten, bis oben „verbunden“ steht.", true);
-  if (!state.kira) {
-    // ThinkKira hat sich nach dem Verbinden nicht gemeldet: einmal direkt nachfragen
-    await mapper.fastSend(["get"]).catch(() => {});
-    for (let i = 0; i < 25 && !state.kira; i++) await new Promise((r) => setTimeout(r, 200));
-    if (!state.kira) {
-      const q = state.device.queue;
-      state.mapLogText = `ThinkKira antwortet nicht (get). Status ${state.status}, über ${state.transportKind ?? "?"}, Warteschlange ${q?.queue?.length ?? "?"}, gesperrt ${q?.lock ?? "?"}\n${diagText()}`;
-      render();
-      return toast("ThinkKira im Gerät antwortet nicht. Bitte Gerät neu starten (Taste lang drücken oder USB kurz trennen), neu verbinden und 10 Sekunden warten.", true);
-    }
-  }
-  if (!isTkm(bytes)) return toast("Das ist keine ThinkKira-Kartendatei (.tkm).", true);
-  if (!versionAtLeastK("0.4.1")) return toast("Auf dem Gerät läuft ThinkKira " + (state.kira?.version ?? "?") + ". Für Karten bitte zuerst im Loader die neueste Version installieren.", true);
-  state.mapUp = { total: bytes.length, sent: 0, label, cancel: false };
-  state.mapLogText = null;
-  render();
-  try {
-    await mapper.upload(bytes, {
-      label,
-      cancelled: () => state.mapUp?.cancel,
-      onProgress: (sent) => {
-        state.mapUp.sent = sent;
-        render();
-      },
-    });
-    kiraSend("mapi");
-    toast("Karte „" + label + "“ übertragen (" + Math.round(bytes.length / 1024) + " KB).");
-  } catch (e) {
-    mapper.mlog("Fehler:", e.message);
-    mapper.mlog(diagText());
-    state.mapLogText = mapper.log.join("\n");
-    toast("Karte: " + fehlerText(e), true);
-  } finally {
-    state.mapUp = null;
-    render();
-  }
-}
-
-
-
-
 // ---------- ThinkKira-Befehle (Port 287) ----------
 
 const KIRA_PORT = 287;
@@ -539,11 +397,6 @@ function onKiraPacket(p) {
     renderSoon();
     return;
   }
-  if (kind === "A") {
-    state.alarms = parseAlarms(text.slice(2));
-    renderSoon();
-    return;
-  }
   if (kind === "E") {
     state.energy = { profile: +a, battery: +b, charging: rest[0] === "1", gpsRest: rest[1] === undefined ? null : +rest[1], rate: rest[2] === undefined ? -1 : +rest[2] };
     renderSoon();
@@ -587,58 +440,6 @@ function onKiraPacket(p) {
     renderSoon();
     return;
   }
-  if (kind === "k") {
-    if (a === "info") state.mapInfo = { size: +b, level: +rest[0], bbox: rest.slice(1, 5).map((x) => +x * 1e-7) };
-    else if (a === "none") state.mapInfo = false;
-    else {
-      mapper.onText(text);
-      if (a === "ok") kiraSend("mapi");
-    }
-    renderSoon();
-    return;
-  }
-  if (kind === "p") {
-    if (a === "end") {
-      state.devWps = state.wpBuf ?? [];
-      state.wpBuf = null;
-      state.arrive = +rest[0] || 20;
-      state.navTarget = rest[1] ?? "";
-      state.mapFollow = rest[2] === undefined ? null : +rest[2];
-      renderSoon();
-    } else (state.wpBuf ??= []).push({ idx: +a, name: b, lat: +rest[0] * 1e-7, lon: +rest[1] * 1e-7, time: +rest[2] });
-    return;
-  }
-  if (kind === "M") {
-    const chunk = text.slice(2);
-    if (chunk === "end") {
-      state.menuText = state.menuBuf ?? "";
-      state.menuBuf = "";
-      renderSoon();
-    } else if (chunk === "ok") {
-      toast("Design übertragen. Das Gerät zeigt die neue Oberfläche sofort.");
-      kiraSend("ui");
-      kiraSend("mg");
-    } else state.menuBuf = (state.menuBuf ?? "") + chunk;
-    return;
-  }
-  if (kind === "T") {
-    // eigene Start-Tipps: T|stück … T|end, nach dem Speichern T|ok|anzahl
-    const chunk = text.slice(2);
-    if (chunk === "end") {
-      state.tips = parseTipsText(state.tipsBuf ?? "");
-      state.tipsBuf = "";
-      renderSoon();
-    } else if (/^ok\|\d+$/.test(chunk)) {
-      toast(+chunk.slice(3) ? `${chunk.slice(3)} Tipps gespeichert.` : "Keine Tipps mehr im Gerät.");
-      kiraSend("tg");
-    } else state.tipsBuf = (state.tipsBuf ?? "") + chunk;
-    return;
-  }
-  if (kind === "u") {
-    state.ui = parseUi([a, b, ...rest]);
-    renderSoon();
-    return;
-  }
   if (kind === "s" && a !== "end") {
     const n = [a, b, ...rest].map((x) => parseInt(x, 10));
     state.kiraPending = { counters: { rxGood: n[0], rxBad: n[1], tx: n[2], relay: n[3], pings: n[4], pongs: n[5] }, heard: [], range: [] };
@@ -667,7 +468,6 @@ function onKiraPacket(p) {
     return;
   }
   if (kind === "err") {
-    if (a.startsWith("Karte")) mapper.onText(text);
     toast("Gerät meldet: " + a, true);
     return;
   }
@@ -773,16 +573,14 @@ const PAGES = [
   { id: "channels", title: "Kanäle", ic: "fa-comments" },
   { id: "cfg:lora", title: "Funk", ic: "fa-broadcast-tower" },
   { id: "kira", title: "Kira-Funk", ic: "fa-satellite-dish" },
-  { id: "cfg:position", title: "GPS", ic: "fa-map-marker-alt" },
+  { id: "cfg:position", title: "Standort", ic: "fa-map-marker-alt" },
   { id: "cfg:power", title: "Energie", ic: "fa-battery-three-quarters" },
   { id: "cfg:network", title: "WLAN", ic: "fa-wifi" },
   { id: "cfg:bluetooth", title: "Bluetooth", ic: "fa-mobile-alt" },
   { id: "cfg:display", title: "Anzeige", ic: "fa-tv" },
   { id: "cfg:security", title: "Sicherheit", ic: "fa-lock" },
   { id: "modules", title: "Module", ic: "fa-puzzle-piece" },
-  { id: "canned", title: "Schnellantworten", ic: "fa-reply" },
-  { id: "sos", title: "SOS & Wecker", ic: "fa-bell" },
-  { id: "map", title: "Offline-Karte", ic: "fa-map" },
+  { id: "sos", title: "SOS", ic: "fa-bell" },
   { id: "system", title: "System", ic: "fa-cog" },
 ];
 
@@ -805,8 +603,7 @@ function infoRow() {
 const TK_HIDE = {
   device: ["buttonGpio", "buzzerGpio", "doubleTapAsButtonPress", "disableTripleClick", "ledHeartbeatDisabled", "buzzerMode"],
   position: ["rxGpio", "txGpio", "gpsEnGpio"],
-  // Stromsparmodus und Schlafzeiten setzt das Energieprofil (Reiter Energie oben)
-  power: ["adcMultiplierOverride", "deviceBatteryInaAddress", "powermonEnables", "sdsSecs", "isPowerSaving", "waitBluetoothSecs", "lsSecs", "minWakeSecs"],
+  power: ["adcMultiplierOverride", "deviceBatteryInaAddress", "powermonEnables", "sdsSecs", "waitBluetoothSecs", "lsSecs", "minWakeSecs"],
   network: ["ethEnabled"],
   display: ["gpsFormat", "screenOnSecs", "autoScreenCarouselSecs", "flipScreen", "oled", "headingBold", "wakeOnTapOrMotion", "compassOrientation", "compassNorthTop", "bearingsViewRadar", "radarFavoritesOnly", "useLongNodeName", "enableMessageBubbles"],
   lora: ["paFanDisabled", "femLnaMode", "serialHalOnly"],
@@ -1055,72 +852,9 @@ function pageModules() {
   return el("div", {}, tkHidden(hidden, TK_HIDE_WHY.modules), grid(...boxes));
 }
 
-// Navigation (Ankunftsradius, Karte folgt) – Werte kommen mit der Wegpunktliste (p|end|…)
-function navBox() {
-  if (!state.kira) return null;
-  if (state.arrive === undefined && !state.wpAsked) {
-    state.wpAsked = true;
-    setTimeout(() => kiraSend("wpl"), 0);
-  }
-  const arrive = el("input", { type: "number", class: "form-control form-control-sm", min: "5", max: "500", value: String(state.arrive ?? 20), id: "tk-arrive" });
-  return group(
-        "Navigation",
-        el("label", { class: "form-label small mb-1", for: "tk-arrive" }, "Ankunftsradius (Meter)"),
-        el("div", { class: "input-group input-group-sm mb-2" }, arrive, el("button", { type: "button", class: "btn btn-outline-secondary", onclick: () => kiraSend("arrive|" + Math.round(+arrive.value || 20)) }, "Speichern")),
-        hint("Innerhalb dieses Abstands meldet das Gerät „Ziel erreicht“ (Ton + LED) und beendet die Navigation."),
-        state.mapFollow === null || state.mapFollow === undefined
-          ? null
-          : el(
-              "div",
-              { class: "mb-2" },
-              el("label", { class: "form-label small mb-1", for: "tk-mapfollow" }, "Karte am Gerät folgt deiner Position"),
-              (() => {
-                const sel = el("select", { class: "form-select form-select-sm", id: "tk-mapfollow" });
-                ["immer (Ausschnitt läuft mit)", "erst am Rand (Ausschnitt springt, wenn du fast am Rand bist)", "nie (nur über Menü „Zur eigenen Position“)"].forEach((t, i) =>
-                  sel.append(el("option", { value: String(i), selected: i === state.mapFollow ? "" : null }, t)),
-                );
-                sel.addEventListener("change", () => {
-                  state.mapFollow = +sel.value;
-                  kiraSend("mapfollow|" + sel.value);
-                  toast("Gespeichert.");
-                });
-                return sel;
-              })(),
-            ),
-        hint("Wegpunkte, Routen und Track bearbeitest du im Bereich „Karte“."),
-      );
-}
-
-function pageCanned() {
-  const ta = el("textarea", { rows: "6", class: "form-control form-control-sm", placeholder: "Eine Nachricht pro Zeile, z. B.\nOK\nBin unterwegs\nBrauche Hilfe" });
-  return grid(
-    group(
-      "Schnellantworten",
-      hint("Erscheinen auf dem Gerät unter Nachrichten → Antworten. Eine Nachricht pro Zeile."),
-      ta,
-      btn(
-        "Speichern",
-        () =>
-          withEdit((d) =>
-            d.setCannedMessages(
-              create(P.CannedMessages.CannedMessageModuleConfigSchema, {
-                messages: ta.value.split("\n").map((s) => s.trim()).filter(Boolean).join("|"),
-              }),
-            ),
-          ),
-        "primary",
-        "fa-save",
-      ),
-    ),
-  );
-}
-
-// ThinkKira-Version im Gerät mindestens min?
-function versionAtLeastK(min) {
-  const a = (state.kira?.version ?? "0").split(".").map(Number),
-    b = min.split(".").map(Number);
-  for (let i = 0; i < 3; i++) if ((a[i] || 0) !== b[i]) return (a[i] || 0) > b[i];
-  return true;
+// ThinkKiraSX hat alle Kira-Befehle ab 0.2.0 (M5-Versionsgrenzen gelten hier nicht)
+function versionAtLeastK() {
+  return !!state.kira;
 }
 
 // Neustart-Protokoll (ab 0.7.2): warum und wobei das Gerät zuletzt neu gestartet ist
@@ -1152,23 +886,9 @@ function laufzeit(s) {
   return (s / 86400).toFixed(1).replace(".", ",") + " Tagen";
 }
 
-// Wecker: "HHMM,tage,an,text;…" (siehe src/custom/core/KiraAlarm.h)
-const DAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
-function parseAlarms(t) {
-  return t
-    .split(";")
-    .filter(Boolean)
-    .map((e) => {
-      const [hm, days, on, ...label] = e.split(",");
-      return { time: hm.slice(0, 2) + ":" + hm.slice(2, 4), days: +days, on: on === "1", label: label.join(",") };
-    });
-}
-const alarmsText = (list) => list.map((a) => `${a.time.replace(":", "")},${a.days},${a.on ? 1 : 0},${a.label.replace(/[;|\n]/g, " ").slice(0, 24)}`).join(";");
-
-// Live-Standort (ab 0.8.6): Gerät sendet die Position per WLAN an eine Webhook-Adresse
 function liveBox() {
   const s = state.live;
-  if (!s) return group("Live-Standort", hint(state.kira ? "Braucht ThinkKira 0.8.6 oder neuer." : "Gerät verbinden."));
+  if (!s) return group("Live-Standort", hint(state.kira ? "Wird gelesen …" : "Gerät verbinden."));
   const on = el("input", { type: "checkbox", class: "form-check-input", id: "tk-live-on" });
   on.checked = s.on;
   const url = el("input", { type: "url", id: "tk-live-url", class: "form-control form-control-sm", maxlength: "159", placeholder: "https://example.com/live", value: s.url });
@@ -1223,7 +943,6 @@ function soundSwitch() {
 function ledBox() {
   const l = state.led;
   if (!l) return group("LEDs und Töne", hint(state.kira ? "LEDs: braucht ThinkKira 0.8.26 oder neuer." : "Gerät verbinden."), soundSwitch());
-  if (false) return group("LEDs", hint(state.kira ? "Braucht ThinkKira 0.8.26 oder neuer." : "Gerät verbinden."));
   const send = async (on, mask, beat) => {
     if (await kiraSend(`led|${on ? 1 : 0}|${mask}|${beat ? 1 : 0}`)) toast("Gespeichert.");
   };
@@ -1247,7 +966,7 @@ function ledBox() {
 // WLAN-Ortung (ab 0.8.14): ohne GPS-Fix Position aus WLANs in der Nähe (beacondb.net)
 function wifiLocBox() {
   const w = state.wifiLoc;
-  if (!w) return group("WLAN-Ortung", hint(state.kira ? "Braucht ThinkKira 0.8.14 oder neuer." : "Gerät verbinden."));
+  if (!w) return group("WLAN-Ortung", hint(state.kira ? "Wird gelesen …" : "Gerät verbinden."));
   const on = el("input", { type: "checkbox", class: "form-check-input", id: "tk-wifiloc" });
   on.checked = w.on;
   on.addEventListener("change", async () => {
@@ -1263,7 +982,7 @@ function wifiLocBox() {
 
 function sosBox() {
   const s = state.sos;
-  if (!s) return group("SOS", hint(state.kira ? "Braucht ThinkKira 0.7.0 oder neuer." : "Gerät verbinden."));
+  if (!s) return group("SOS", hint(state.kira ? "Wird gelesen …" : "Gerät verbinden."));
   const num = (id, label, v, min, max, unit) => {
     const i = el("input", { id, type: "number", class: "form-control form-control-sm", min: String(min), max: String(max), value: String(v) });
     return [el("div", { class: "col-4" }, el("label", { class: "form-label small mb-1", for: id }, `${label} (${unit})`), i), i];
@@ -1333,90 +1052,6 @@ function sosBox() {
   );
 }
 
-function alarmBox() {
-  if (!state.alarms) return group("Wecker & Erinnerungen", hint(state.kira ? "Braucht ThinkKira 0.7.0 oder neuer." : "Gerät verbinden."));
-  const list = state.alarmsDraft ?? (state.alarmsDraft = state.alarms.map((a) => ({ ...a })));
-  const rows = list.map((a, i) => {
-    const time = el("input", { type: "time", class: "form-control form-control-sm", value: a.time, "aria-label": `Wecker ${i + 1}: Uhrzeit` });
-    time.addEventListener("change", () => (a.time = time.value || "07:00"));
-    const label = el("input", { type: "text", class: "form-control form-control-sm", value: a.label, maxlength: "24", "aria-label": `Wecker ${i + 1}: Text` });
-    label.addEventListener("input", () => (a.label = label.value));
-    const on = el("input", { type: "checkbox", class: "form-check-input", id: `tk-al-on-${i}` });
-    on.checked = a.on;
-    on.addEventListener("change", () => (a.on = on.checked));
-    // eigene Knöpfe statt Bootstrap „btn-check“: das Theme der Webseite zeigt den gewählten Zustand dort nicht an
-    const days = DAYS.map((n, b) => {
-      const bt = el("button", { type: "button", id: `tk-al-${i}-${b}` }, n);
-      const show = () => {
-        const on = !!(a.days & (1 << b));
-        bt.className = "btn btn-sm px-1 py-0 " + (on ? "btn-primary" : "btn-outline-secondary");
-        bt.setAttribute("aria-pressed", on ? "true" : "false");
-      };
-      bt.addEventListener("click", () => {
-        a.days ^= 1 << b;
-        show();
-      });
-      show();
-      return bt;
-    });
-    return el(
-      "li",
-      { class: "list-group-item px-0" },
-      el(
-        "div",
-        { class: "d-flex flex-wrap gap-2 align-items-center" },
-        el("div", { class: "form-check form-switch mb-0" }, on, el("label", { class: "form-check-label small", for: on.id }, "an")),
-        el("div", { style: "width:7rem" }, time),
-        el("div", { class: "flex-grow-1" }, label),
-        el(
-          "button",
-          {
-            type: "button",
-            class: "btn btn-sm btn-light",
-            title: "Löschen",
-            "aria-label": `Wecker ${i + 1} löschen`,
-            onclick: () => {
-              list.splice(i, 1);
-              renderSoon();
-            },
-          },
-          el("i", { class: "fas fa-trash" }),
-        ),
-      ),
-      el("div", { class: "btn-group mt-1", role: "group", "aria-label": "Tage" }, ...days),
-    );
-  });
-  return group(
-    "Wecker & Erinnerungen",
-    hint("Bis zu 4 Wecker. Ohne gewählten Tag klingelt er einmal und schaltet sich dann aus. Eine Taste beendet das Klingeln."),
-    rows.length ? el("ul", { class: "list-group list-group-flush mb-2" }, ...rows) : hint("Noch kein Wecker."),
-    list.length < 4
-      ? btn(
-          "Wecker hinzufügen",
-          () => {
-            list.push({ time: "07:00", days: 31, on: true, label: "Wecker" });
-            renderSoon();
-          },
-          "outline-secondary",
-          "fa-plus",
-        )
-      : null,
-    btn(
-      "Wecker speichern",
-      async () => {
-        if (await kiraSend("al|" + alarmsText(list))) {
-          state.alarmsDraft = null;
-          toast("Wecker gespeichert.");
-        }
-      },
-      "primary",
-      "fa-save",
-    ),
-    hint("Im Schlafmodus („Maximal sparen“) kann ein Wecker bis zu einige Minuten später klingeln."),
-  );
-}
-
-// Bausteine der ThinkKira-Funktionen; die Reiter setzen sie zusammen
 function kiraBoxes() {
   const k = state.kira;
   // Funkmodus
@@ -1505,134 +1140,19 @@ function kiraBoxes() {
     ),
   );
 
-  const sensorBox = group(
-    "Umweltsensor",
-    hint(
-      "Ein BME280, BME680, SHT31 o. ä. am I2C-Anschluss wird von Meshtastic erkannt. Einschalten am Gerät unter System → Umweltsensor oder hier unter Module → Telemetrie (Umweltmessung). Die Werte zeigt der Baustein „Umweltsensor“ auf der Startseite (Designer) und sie gehen als Telemetrie ins Mesh.",
-    ),
-  );
   if (state.device && k && !st && !state.kiraStatsAsked) {
     state.kiraStatsAsked = true;
     setTimeout(() => kiraSend("stats"), 0);
   }
-  // Offline-Karte
-  if (k && state.mapInfo === undefined && !state.mapAsked) {
-    state.mapAsked = true;
-    setTimeout(() => kiraSend("mapi"), 0);
-  }
-  const mi = state.mapInfo,
-    up = state.mapUp;
-  const mapBox = group(
-    "Offline-Karte",
-    mi
-      ? el("div", { class: "small mb-2" }, `Im Gerät: ${Math.round(mi.size / 1024)} KB, Detailstufe ${mi.level}, ${mi.bbox[0].toFixed(2)}–${mi.bbox[2].toFixed(2)} N, ${mi.bbox[1].toFixed(2)}–${mi.bbox[3].toFixed(2)} O`)
-      : el("div", { class: "small text-muted mb-2" }, mi === false ? "Keine Karte im Gerät." : "Frage das Gerät …"),
-    up
-      ? el(
-          "div",
-          {},
-          el("div", { class: "small mb-1" }, `Übertrage „${up.label}“ … ${Math.round(up.sent / 1024)} von ${Math.round(up.total / 1024)} KB`),
-          el("div", { class: "progress mb-2", role: "progressbar", "aria-label": "Fortschritt" }, el("div", { class: "progress-bar", style: `width:${Math.round((100 * up.sent) / up.total)}%` })),
-          btn("Abbrechen", () => (up.cancel = true), "outline-danger", "fa-times"),
-        )
-      : el(
-          "div",
-          {},
-          mapPicker(),
-          btn(
-            "Karte laden",
-            async () => {
-              const m = (state.mapList || FALLBACK_MAPS).find((x) => x.name === state.mapPick) ?? FALLBACK_MAPS[0];
-              try {
-                toast("Lade Karte „" + m.title + "“ …");
-                const r = await fetch(firmwareUrl() + "?map=" + encodeURIComponent(m.name));
-                if (!r.ok) throw deFehler("Karte nicht erreichbar (" + r.status + ").");
-                await uploadMap(new Uint8Array(await r.arrayBuffer()), m.title);
-              } catch (e) {
-                toast(fehlerText(e), true);
-              }
-            },
-            "primary",
-            "fa-map",
-          ),
-          btn(
-            "Kartendatei wählen …",
-            async () => {
-              const f = await pickFile(".tkm");
-              if (f) await uploadMap(new Uint8Array(await f.arrayBuffer()), f.name);
-            },
-            "outline-secondary",
-            "fa-folder-open",
-          ),
-          mi ? btn("Karte löschen", () => confirm("Die Offline-Karte im Gerät löschen?") && kiraSend("mapx"), "outline-danger", "fa-trash") : null,
-          state.mapLogText
-            ? btn(
-                "Fehlerprotokoll kopieren",
-                () => navigator.clipboard.writeText(state.mapLogText).then(() => toast("Protokoll kopiert – bitte an Sven/Claude schicken.")),
-                "outline-secondary",
-                "fa-clipboard",
-              )
-            : null,
-        ),
-    hint("Übertragung per USB dauert einige Minuten. Karten unter „Alle Wege“ enthalten alle Straßen und Wege (auch Feld-, Wander- und Radwege) und sind dafür kleiner. Die anderen decken mehr Fläche ab, mit weniger Wegen. Die passende Karte für deinen Standort ist mit 📍 markiert. Kartendaten © OpenStreetMap-Mitwirkende (ODbL)."),
-  );
-  // Energiesparprofil (E|profil|akku|lädt)
+  // Akku (E|profil|akku|lädt|…|verbrauch). Normal/Sparen: am Gerät oder unten „Stromsparmodus“
   const en = state.energy;
-  let energyBox;
-  if (k && en) {
-    // [Nummer am Gerät, Name, Erklärung]; Automatik und Nur Nachrichten ab 0.8.0
-    const PROFILES = [
-      [3, "Automatik (empfohlen)", "Passt den GPS-Takt selbst an: Navigation, Kompass, Karte oder Track alle 2 s, beim Bedienen alle 2 min, in Ruhe nach Einstellung unten, beim Laden alle 30 s, bei fast leerem Akku alle 30 min. Bluetooth bleibt an, kein Neustart."],
-      [0, "Wandern", "GPS alle 30 s, Position alle 15 min, Bluetooth an. Für unterwegs mit Navigation und Track."],
-      [5, "Tour", "GPS alle 30 s, Bluetooth, WLAN und Licht aus. Für lange Touren mit Track: hält am längsten mit laufendem GPS. Verbinden danach nur noch per USB. Danach startet das Gerät neu."],
-      [1, "Basis", "GPS alle 5 min, Position alle 30 min, Bluetooth an. Guter Alltag."],
-      [4, "Nur Nachrichten", "GPS aus, Bluetooth an, Position nur stündlich. Für drinnen oder wenn kein Standort nötig ist."],
-      [2, "Maximal sparen", "GPS aus, Bluetooth und WLAN aus. Das Gerät schläft und wacht bei Nachrichten und Tastendruck auf. Danach geht keine Verbindung per Bluetooth oder WLAN mehr – zurück über USB oder am Gerät (System → Energiesparen)."],
-    ].filter(([n]) => n < 3 || (n === 5 ? versionAtLeastK("0.8.16") : versionAtLeastK("0.8.0")));
-    const psel = el("select", { id: "tk-prof", class: "form-select form-select-sm" });
-    if (en.profile === 255) psel.append(el("option", { value: "255" }, "Eigene Einstellungen"));
-    PROFILES.forEach(([n, name]) => psel.append(el("option", { value: String(n) }, name)));
-    psel.value = String(en.profile);
-    const info = el("div", { class: "form-text mb-2" });
-    const showInfo = () => (info.textContent = PROFILES.find(([n]) => n === +psel.value)?.[2] ?? "GPS, Bluetooth und Schlafmodus wurden von Hand oder per App eingestellt.");
-    psel.addEventListener("change", showInfo);
-    showInfo();
-    energyBox = group(
-      "Energiesparen",
-      en.battery >= 0 ? el("div", { class: "small mb-2" }, `Akku ${en.battery} %${en.charging ? " (lädt)" : ""}`) : null,
-      en.rate > 0 ? el("div", { class: "small mb-2" }, `Verbrauch ${(en.rate / 10).toFixed(1).replace(".", ",")} %/h – noch ca. ${Math.round((en.battery * 10) / en.rate)} h`) : null,
-      el("div", { class: "mb-1" }, el("label", { class: "form-label small mb-1", for: "tk-prof" }, "Profil"), psel),
-      info,
-      btn(
-        "Profil übernehmen",
-        async () => {
-          if (psel.value === String(en.profile)) return toast("Das Profil ist schon eingestellt.");
-          if (await kiraSend("prof|" + psel.value)) toast("Gespeichert. Falls nötig startet das Gerät neu – dann bitte neu verbinden.");
-        },
-        "primary",
-        "fa-leaf",
-      ),
-      en.profile === 3 && en.gpsRest !== null ? gpsRestBox(en) : null,
-    );
-  } else energyBox = group("Energiesparen", hint(k ? "Braucht ThinkKira 0.6.0 oder neuer." : "Gerät verbinden."));
-  return { modeBox, statBox, rangeBox, mapBox, energyBox, sensorBox, bootBox };
-}
-
-// Automatik: GPS in Ruhe (Gerät ab 0.8.13). Zwischen zwei Suchen schläft der Empfänger.
-function gpsRestBox(en) {
-  const OPTS = ["alle 2 min", "alle 5 min (Standard)", "alle 15 min (spart am meisten)", "immer an (schnellster Fix, braucht mehr Akku)"];
-  const sel = el("select", { id: "tk-gpsrest", class: "form-select form-select-sm" });
-  OPTS.forEach((t, i) => sel.append(el("option", { value: String(i), selected: i === en.gpsRest ? "" : null }, t)));
-  sel.addEventListener("change", async () => {
-    if (await kiraSend("gpsrest|" + sel.value)) toast("Gespeichert.");
-  });
-  return el(
-    "div",
-    { class: "mt-3" },
-    el("label", { class: "form-label small mb-1", for: "tk-gpsrest" }, "GPS in Ruhe"),
-    sel,
-    hint("Wie oft das GPS sucht, wenn du das Gerät nicht bedienst und nicht navigierst. Dazwischen schläft der Empfänger. „Immer an“: kein Schlaf, Position sofort da, Akku hält kürzer. Bei fast leerem Akku gilt immer 30 min."),
+  const energyBox = group(
+    "Akku",
+    en && en.battery >= 0 ? el("div", { class: "small mb-2" }, `Akku ${en.battery} %${en.charging ? " (lädt)" : ""}`) : hint(k ? "Kein Akku erkannt." : "Gerät verbinden."),
+    en && en.rate > 0 ? el("div", { class: "small mb-2" }, `Verbrauch ${(en.rate / 10).toFixed(1).replace(".", ",")} %/h – noch ca. ${Math.round((en.battery * 10) / en.rate)} h`) : null,
+    hint("Sparen (Schlafmodus zwischen Funk und Tastendruck) stellst du am Gerät unter Einstellungen → Energie oder unten mit „Stromsparmodus“ ein."),
   );
+  return { modeBox, statBox, rangeBox, energyBox, bootBox };
 }
 
 function table(head, rows) {
@@ -1789,7 +1309,7 @@ function pageNodes() {
     "div",
     {},
     table(["Knoten", "Zuletzt gehört", "Akku", "Abstand", "Signal", "Weg", ""], rows),
-    hint("Abstand nur, wenn beide ihre Position senden. Auf der Seite „Karte“ siehst du die Knoten mit Position."),
+    hint("Abstand nur, wenn beide ihre Position senden."),
   );
 }
 
@@ -1800,17 +1320,15 @@ function pageContent() {
   if (p === "nodes") return pageNodes();
   if (p === "channels") return pageChannels();
   if (p === "cfg:power") return el("div", {}, grid(kiraBoxes().energyBox), pageConfig("power"));
-  if (p === "cfg:position") return el("div", {}, pageConfig("position"), grid(navBox(), liveBox(), wifiLocBox()));
+  if (p === "cfg:position") return el("div", {}, pageConfig("position"), grid(liveBox(), wifiLocBox()));
   if (p === "cfg:device") return el("div", {}, grid(ledBox()), pageConfig("device"));
   if (p.startsWith("cfg:")) return pageConfig(p.slice(4));
-  if (p === "modules") return el("div", {}, grid(kiraBoxes().sensorBox), pageModules());
-  if (p === "canned") return pageCanned();
+  if (p === "modules") return pageModules();
   if (p === "kira") {
     const b = kiraBoxes();
     return el("div", {}, grid(b.modeBox, b.statBox), grid(b.rangeBox));
   }
-  if (p === "sos") return grid(sosBox(), alarmBox());
-  if (p === "map") return grid(kiraBoxes().mapBox);
+  if (p === "sos") return grid(sosBox());
   return pageSystem();
 }
 
@@ -1923,4 +1441,3 @@ if (typeof document !== "undefined") {
   else mount();
 }
 
-openSharedPoint(); // „An Gerät“ von der Live-Seite: zum Reiter Karte
