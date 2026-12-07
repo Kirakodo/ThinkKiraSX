@@ -357,7 +357,7 @@ function drawPreview(cv) {
     text(0, 46, "Bildschirm aus nach 1 min");
   } else {
     bar("Status: Handgerät");
-    text(0, 13, "v0.7.1  Kira-Funk");
+    text(0, 13, "v0.8.0  Kira-Funk");
     text(0, 24, "869.525 MHz  22 dBm");
     text(0, 35, "Duty 0.4%  TX 12 RX 30");
     text(0, 46, "Akku 3.92 V  Lauf 2h05m");

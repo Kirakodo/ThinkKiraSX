@@ -2,7 +2,7 @@
 
 Vorbild ist [ThinkKiraM5](https://github.com/Kirakodo/ThinkKiraM5), angepasst an das V4-Board (ohne GPS).
 
-## Umgesetzt (bis v0.7.1)
+## Umgesetzt (bis v0.8.0)
 
 | Version | Inhalt |
 |---|---|
@@ -14,6 +14,7 @@ Vorbild ist [ThinkKiraM5](https://github.com/Kirakodo/ThinkKiraM5), angepasst an
 | 0.6.0 | SOS, Energie sparen, Englisch |
 | 0.7.0 | LED-Hinweise, Bildschirmschoner mit Uhr, Ergebnisse vom Reichweitentest |
 | 0.7.1 | Designer wie bei ThinkKiraGAT: per USB oder Bluetooth |
+| 0.8.0 | WLAN als Access Point oder Expander, Aufräumen (nur noch SX-Code, Konfigurator ohne M5-Teile) |
 
 ## Offen
 
