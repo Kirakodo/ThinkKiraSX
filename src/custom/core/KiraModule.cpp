@@ -2,23 +2,16 @@
 #ifdef THINKKIRA
 #include "KiraDiag.h"
 #include "KiraModule.h"
-#include "KiraGps.h"
-#include "GPSStatus.h"
 #include "main.h"
 #include "RTC.h"
 #include <algorithm>
 #include <deque>
-#include "KiraMap.h"
-#include "KiraMenu.h"
 #include "KiraMessages.h"
-#include "KiraNav.h"
 #include "KiraRadio.h"
 #include "KiraSettings.h"
 #include "KiraSystem.h"
-#include "KiraTips.h"
 #include "KiraTime.h"
 #include "KiraPower.h"
-#include "KiraAlarm.h"
 #include "KiraSaver.h"
 #include "KiraLang.h"
 #include "KiraLive.h"
@@ -30,9 +23,6 @@
 #include "MeshService.h"
 #include "NodeDB.h"
 #include "modules/NodeInfoModule.h"
-#if defined(MESHTASTIC_INCLUDE_INKHUD)
-#include "graphics/niche/InkHUD/DisplayHealth.h"
-#endif
 #include "configuration.h"
 #include "main.h"
 #include <cstdlib>
@@ -133,36 +123,7 @@ void KiraModule::handleLocal(char *cmd)
         pingFromClient = true;
         if (!sendPing())
             reply("err|Ping konnte nicht gesendet werden");
-    } else if (!strcmp(cmd, "ui"))
-        sendUi();
-    else if (!strncmp(cmd, "map", 3))
-        mapCommand(cmd);
-    else if (!strcmp(cmd, "wpl"))
-        sendWaypoints();
-    else if (!strcmp(cmd, "wpx")) { // alle Wegpunkte löschen (ab 0.7.15), Antwort: Liste
-        if (kiraNav && !kiraNav->clearWaypoints())
-            reply("err|Wegpunkte: Löschen fehlgeschlagen");
-        if (kiraNav)
-            sendWaypoints();
-    }
-    else if (!strncmp(cmd, "wpa|", 4) || !strncmp(cmd, "wpr|", 4) || !strncmp(cmd, "wpd|", 4) || !strncmp(cmd, "wps|", 4) ||
-             !strncmp(cmd, "wpg|", 4) || !strncmp(cmd, "wpq|", 4))
-        waypointCommand(cmd);
-    else if (!strcmp(cmd, "pos")) { // Live-Position für die Karte (ab 0.7.15): P|lat_i|lon_i|fix|sats|zeit
-        ThinkKira::gpsFastFor(30000);
-        char b[80];
-        snprintf(b, sizeof(b), "P|%ld|%ld|%d|%u|%lu", (long)localPosition.latitude_i, (long)localPosition.longitude_i,
-                 gpsStatus && gpsStatus->getHasLock() ? 1 : 0, gpsStatus ? (unsigned)gpsStatus->getNumSatellites() : 0u,
-                 (unsigned long)localPosition.time);
-        reply(b);
-    }
-    else if (!strcmp(cmd, "trk"))
-        sendTrack();
-    else if (!strncmp(cmd, "trk|", 4)) // bestimmter Track (ab 0.8.3)
-        sendTrack(atoi(cmd + 4));
-    else if (!strcmp(cmd, "tls")) // Track-Liste (ab 0.8.3)
-        sendTrackList();
-    else if (!strcmp(cmd, "live") || !strncmp(cmd, "live|", 5)) { // Live-Standort (ab 0.8.6): live|an|sekunden|name|url → lv|an|sek|status|name|url
+    } else if (!strcmp(cmd, "live") || !strncmp(cmd, "live|", 5)) { // Live-Standort (ab 0.8.6): live|an|sekunden|name|url → lv|an|sek|status|name|url
         Settings &s = settings();
         if (cmd[4] == '|') {
             char *on = cmd + 5, *ev = strchr(on, '|'), *nm = ev ? strchr(ev + 1, '|') : nullptr;
@@ -187,42 +148,6 @@ void KiraModule::handleLocal(char *cmd)
             ThinkKira::setEnglish(!strcmp(cmd + 5, "en"));
         reply(ThinkKira::english() ? "lg|en" : "lg|de");
     }
-    // Routen mit Namen: rtb|Name, rta|punkt|lat_i|lon_i …, rte → R|ok|punkte|routen;
-    // rtl → je Route R|#|Name, dann R|punkt|lat_i|lon_i …, zuletzt R|end|routen|aktiveRoute|aktiverPunkt; rtd|Name ("" = alle)
-    else if (!strcmp(cmd, "rtb") || !strncmp(cmd, "rtb|", 4)) {
-        if (kiraNav)
-            kiraNav->routeBegin(cmd[3] == '|' && cmd[4] ? cmd + 4 : "Route");
-    } else if (!strncmp(cmd, "rta|", 4)) {
-        char *name = cmd + 4, *la = strchr(name, '|'), *lo = la ? strchr(la + 1, '|') : nullptr;
-        if (kiraNav && la && lo) {
-            *la = 0;
-            kiraNav->routeAdd(name, strtol(la + 1, nullptr, 10), strtol(lo + 1, nullptr, 10));
-        }
-    } else if (!strcmp(cmd, "rte")) {
-        int n = kiraNav ? kiraNav->routeCommit() : -1;
-        if (n < 0)
-            reply("err|Route nicht gespeichert");
-        else
-            reply(("R|ok|" + std::to_string(n) + "|" + std::to_string(kiraNav->routes().size())).c_str());
-    } else if (!strncmp(cmd, "rtd|", 4) || !strcmp(cmd, "rtd")) {
-        bool ok = kiraNav && kiraNav->routeDelete(cmd[3] == '|' ? cmd + 4 : "");
-        reply(ok ? ("R|ok|0|" + std::to_string(kiraNav->routes().size())).c_str() : "err|Route nicht gefunden");
-    } else if (!strcmp(cmd, "rtl")) {
-        if (kiraNav) {
-            char b[64];
-            for (const Route &r : kiraNav->routes()) {
-                snprintf(b, sizeof(b), "R|#|%s", r.name);
-                reply(b);
-                for (const Waypoint &w : r.pts) {
-                    snprintf(b, sizeof(b), "R|%s|%ld|%ld", w.name, (long)w.lat, (long)w.lon);
-                    reply(b);
-                }
-            }
-            snprintf(b, sizeof(b), "R|end|%u|%d|%d", (unsigned)kiraNav->routes().size(), kiraNav->activeRoute(),
-                     kiraNav->routeIndex());
-            reply(b);
-        }
-    }
     // bl: Neustart-Protokoll → b|zeile … b|end (neueste zuerst)
     else if (!strcmp(cmd, "bl")) {
         std::string t = diagLog();
@@ -237,59 +162,7 @@ void KiraModule::handleLocal(char *cmd)
         }
         reply("b|end");
     }
-    else if (!strcmp(cmd, "trc")) { // alle Tracks löschen
-        if (kiraNav)
-            kiraNav->clearTrack();
-        reply("t|cleared");
-    } else if (!strncmp(cmd, "trc|", 4)) { // einen Track löschen (ab 0.8.3), Antwort: Liste
-        if (kiraNav)
-            kiraNav->deleteTrack((uint16_t)atoi(cmd + 4));
-        sendTrackList();
-    } else if (!strncmp(cmd, "mapfollow|", 10)) {
-        settings().mapFollow = (uint8_t)(atoi(cmd + 10) % 3);
-        saveSettings();
-        sendWaypoints();
-    } else if (!strncmp(cmd, "arrive|", 7)) {
-        settings().arrive = (uint16_t)std::max(5, std::min(500, atoi(cmd + 7)));
-        if (kiraNav)
-            kiraNav->arrivalRadius = settings().arrive;
-        saveSettings();
-        sendWaypoints();
-    } else if (!strcmp(cmd, "mg"))
-        sendMenu();
-    else if (!strcmp(cmd, "mb"))
-        menuUpload.clear();
-    else if (!strncmp(cmd, "ml|", 3)) {
-        if (menuUpload.size() < MENU_MAX_TEXT + 256)
-            menuUpload += cmd + 3;
-    } else if (!strcmp(cmd, "me") || !strcmp(cmd, "mr")) {
-        std::string err;
-        bool ok = cmd[1] == 'r' ? resetMenu() : setMenuText(menuUpload, err);
-        menuUpload.clear();
-        if (ok) {
-            settings().uiRev++;
-            reply("M|ok");
-        } else
-            reply(("err|Menü: " + err).c_str());
-    }
-    // eigene Start-Tipps: tg (holen) · tb (Beginn) · tl|stück · te (fertig) → T|stück … T|end bzw. T|ok|anzahl
-    else if (!strcmp(cmd, "tg"))
-        sendTips();
-    else if (!strcmp(cmd, "tb"))
-        tipsUpload.clear();
-    else if (!strncmp(cmd, "tl|", 3)) {
-        if (tipsUpload.size() < TIPS_MAX_TEXT + 256)
-            tipsUpload += cmd + 3;
-    } else if (!strcmp(cmd, "te")) {
-        std::string err;
-        bool ok = setTipsText(tipsUpload, err);
-        tipsUpload.clear();
-        if (ok)
-            reply(("T|ok|" + std::to_string(tips().size())).c_str());
-        else
-            reply(("err|Tipps: " + err).c_str());
-    }
-    // sos|countdown|wiederholung|kanal|text → O|… ; al|text (Wecker, Format in KiraAlarm.h) → A|text
+    // sos|countdown|wiederholung|kanal|text → O|…
     else if (!strncmp(cmd, "sos|", 4)) {
         char *f[4] = {nullptr};
         char *p = cmd + 4;
@@ -326,13 +199,8 @@ void KiraModule::handleLocal(char *cmd)
             saveSettings();
         }
         sendSos();
-    } else if (!strncmp(cmd, "al|", 3)) {
-        std::string err;
-        if (!setAlarmsText(cmd + 3, err))
-            reply(("err|Wecker: " + err).c_str());
-        sendAlarms();
     }
-    // Anzeige: ss|schoner(0–4)|stil(0–5)|auffrischen(0–3)|text → Z|…; Bild: sib (Beginn) · sid|offset|base64 → Z|ia|bytes · sie (fertig) · six (löschen)
+    // Anzeige: ss|schoner(0–4)|stil(0–5)|auffrischen(0–3)|text → Z|…
     else if (!strncmp(cmd, "ss|", 3)) {
         // ss|wartezeit|stil|auffrischen|text[|logo] – logo (ab 0.7.2): Zusatz 0–3, +16 = hell auf dunkel
         char *f[5] = {nullptr};
@@ -351,26 +219,7 @@ void KiraModule::handleLocal(char *cmd)
             saveSettings();
         }
         sendSaver();
-    } else if (!strcmp(cmd, "sib")) {
-        saverImageBegin();
-        replyNow("Z|ia|0");
-    } else if (!strncmp(cmd, "sid|", 4)) {
-        char *data = strchr(cmd + 4, '|');
-        if (data)
-            saverImageAppend(strtoul(cmd + 4, nullptr, 10), data + 1);
-        char b[24];
-        snprintf(b, sizeof(b), "Z|ia|%lu", (unsigned long)saverImageReceived());
-        replyNow(b);
-    } else if (!strcmp(cmd, "sie")) {
-        std::string err;
-        if (!saverImageFinish(err))
-            replyNow(("err|Bild: " + err).c_str());
-        sendSaver();
-    } else if (!strcmp(cmd, "six")) {
-        saverImageRemove();
-        sendSaver();
     }
-    // prof|n: Energiesparprofil (0 Wandern, 1 Basis, 2 Maximal sparen, ab 0.8.0: 3 Automatik, 4 Nur Nachrichten, ab 0.8.16: 5 Tour); startet bei Bedarf neu
     // wifiloc / wifiloc|0|1: WLAN-Ortung ohne GPS (ab 0.8.14) → WL|an|status
     else if (!strcmp(cmd, "wifiloc") || !strncmp(cmd, "wifiloc|", 8)) {
         if (cmd[7] == '|') {
@@ -406,54 +255,10 @@ void KiraModule::handleLocal(char *cmd)
                  config.device.led_heartbeat_disabled ? 0u : 1u);
         replyNow(b);
     }
-    // gpsrest|n: Automatik, GPS in Ruhe (0 alle 2 min, 1 alle 5 min, 2 alle 15 min, 3 immer an)
-    else if (!strncmp(cmd, "gpsrest|", 8)) {
-        settings().gpsRest = (uint8_t)(atoi(cmd + 8) % 4);
-        saveSettings();
-        sendMode();
-    }
-    else if (!strncmp(cmd, "prof|", 5)) {
-        bool reboot = applyProfile((uint8_t)atoi(cmd + 5));
-        sendMode();
-        if (reboot)
-            rebootAtMsec = millis() + 3000;
-    }
     // time|epoch: Uhrzeit vom Konfigurator (PC-Uhr), GPS-Zeit hat Vorrang
     else if (!strncmp(cmd, "time|", 5)) {
         if (getRTCQuality() < RTCQualityGPS)
             setClock(strtoul(cmd + 5, nullptr, 10));
-    }
-    else if (!strncmp(cmd, "ui|", 3)) {
-        // ui|reihenfolge|seitenbits|startbausteine|antworten|tasten|statuszeile (leere Felder bleiben unverändert)
-        char *f[6] = {nullptr};
-        char *p = cmd + 3;
-        for (int i = 0; i < 6 && p; i++) {
-            f[i] = p;
-            if (i == 5) // Statuszeile enthält selbst ein „|“ (links|rechts): Rest der Zeile
-                break;
-            p = strchr(p, '|');
-            if (p)
-                *p++ = 0;
-        }
-        Settings &s = settings();
-        bool ok = true;
-        if (f[0] && *f[0])
-            ok &= setOrder(f[0]);
-        if (f[1] && *f[1])
-            s.pages = (uint8_t)(atoi(f[1]) | 0x20);
-        if (f[2])
-            ok &= setStart(f[2]);
-        if (f[3] && *f[3])
-            ok &= setReplies(f[3]);
-        if (f[4] && *f[4])
-            ok &= setKeys(f[4]);
-        if (f[5] && *f[5])
-            ok &= setBar(f[5]);
-        s.uiRev++;
-        saveSettings();
-        if (!ok)
-            reply("err|Designer: ungültiger Wert, Rest übernommen");
-        sendUi();
     } else if (!strncmp(cmd, "mode|", 5)) {
         RadioMode want = !strcmp(cmd + 5, "kira") ? RADIO_KIRA : RADIO_MESHTASTIC;
         if (want != settings().radioMode) {
@@ -465,187 +270,6 @@ void KiraModule::handleLocal(char *cmd)
         sendMode();
     } else
         reply("err|unbekannter Befehl");
-}
-
-// p|index|name|lat|lon|zeit … p|end|anzahl|ankunftsradius|ziel
-void KiraModule::sendWaypoints()
-{
-    if (!kiraNav)
-        return reply("err|Navigation nicht verfügbar");
-    const auto &w = kiraNav->waypoints();
-    char b[96];
-    for (size_t i = 0; i < w.size(); i++) {
-        snprintf(b, sizeof(b), "p|%u|%s|%ld|%ld|%lu", (unsigned)i, w[i].name, (long)w[i].lat, (long)w[i].lon, (unsigned long)w[i].time);
-        reply(b);
-    }
-    snprintf(b, sizeof(b), "p|end|%u|%u|%s|%u", (unsigned)w.size(), (unsigned)settings().arrive,
-             kiraNav->target().kind == TARGET_NONE ? "" : kiraNav->target().name, (unsigned)settings().mapFollow);
-    reply(b);
-}
-
-// wpa|name|lat|lon (anlegen) · wpq|name|lat|lon (anlegen ohne Antwort) · wpr|i|name (umbenennen) · wpd|i (löschen) · wpx (alle löschen) · wps|i (ins Mesh senden) · wpg|i (als Ziel)
-void KiraModule::waypointCommand(char *cmd)
-{
-    if (!kiraNav)
-        return reply("err|Navigation nicht verfügbar");
-    char *f[3] = {nullptr};
-    char *p = cmd + 4;
-    for (int i = 0; i < 3 && p; i++) {
-        f[i] = p;
-        p = strchr(p, '|');
-        if (p)
-            *p++ = 0;
-    }
-    bool ok = false;
-    size_t idx = f[0] ? strtoul(f[0], nullptr, 10) : 0;
-    switch (cmd[2]) {
-    case 'q': // wie wpa, aber ohne Liste als Antwort (viele Wegpunkte auf einmal, danach wpl)
-        if (f[2] && kiraNav->addWaypoint(f[0], strtol(f[1], nullptr, 10), strtol(f[2], nullptr, 10), getValidTime(RTCQualityDevice)))
-            return;
-        return reply("err|Wegpunkt: nicht gespeichert (voll oder ungültig)");
-    case 'a':
-        ok = f[2] && kiraNav->addWaypoint(f[0], strtol(f[1], nullptr, 10), strtol(f[2], nullptr, 10), getValidTime(RTCQualityDevice));
-        break;
-    case 'r':
-        ok = f[1] && kiraNav->renameWaypoint(idx, f[1]);
-        break;
-    case 'd':
-        ok = kiraNav->removeWaypoint(idx);
-        break;
-    case 's':
-        ok = kiraNav->sendWaypointToMesh(idx);
-        break;
-    case 'g':
-        if (idx < kiraNav->waypoints().size()) {
-            const Waypoint &w = kiraNav->waypoints()[idx];
-            Target t;
-            t.kind = TARGET_POINT;
-            strncpy(t.name, w.name, sizeof(t.name) - 1);
-            t.lat = w.lat;
-            t.lon = w.lon;
-            kiraNav->setTarget(t);
-            ok = true;
-        }
-        break;
-    }
-    if (!ok)
-        reply("err|Wegpunkt: Aktion nicht möglich (voll, ungültig oder nicht gefunden)");
-    sendWaypoints();
-}
-
-// Offline-Karte: mapb|bytes (Beginn) · mapd|offset|base64 (Daten) · mapq (Stand) · mape (fertig) · mapx (löschen) · mapi (Info)
-// Antworten: k|ready · k|a|bytes (nach jedem mapd) bzw. k|a|bytes|erwartet|läuft|frei|befehle|verzögert|verloren (auf mapq) · k|ok|bytes · k|info|bytes|stufe|latMin|lonMin|latMax|lonMax · k|none
-void KiraModule::mapCommand(char *cmd)
-{
-    KiraMapFile &m = mapFile();
-    std::string err;
-    char b[120];
-    if (!strncmp(cmd, "mapd|", 5)) {
-        // mapd|offset|base64 – jedes Stück wird sofort mit dem Stand quittiert (k|a|bytes); Stücke mit falschem
-        // Offset (Wiederholung oder eins davor verloren) werden verworfen, der Konfigurator macht beim Stand weiter
-        char *data = strchr(cmd + 5, '|');
-        uint32_t off = strtoul(cmd + 5, nullptr, 10);
-        if (data && off == m.received() && !m.appendBase64(data + 1))
-            return replyNow("err|Karte: Daten konnten nicht geschrieben werden");
-        snprintf(b, sizeof(b), "k|a|%lu", (unsigned long)m.received());
-        replyNow(b);
-    } else if (!strcmp(cmd, "mapq")) {
-        // Stand: empfangen|erwartet|1 = Empfang läuft (zum Fortsetzen nach einer Unterbrechung)
-        // + Diagnose: freie Plätze zum Handy, Befehle empfangen, Antworten verzögert, verloren
-        snprintf(b, sizeof(b), "k|a|%lu|%lu|%d|%d|%lu|%lu|%lu", (unsigned long)m.received(), (unsigned long)m.expected(),
-                 m.isUploading() ? 1 : 0, service->toPhoneFree(), (unsigned long)statCmds, (unsigned long)statDeferred,
-                 (unsigned long)statDropped);
-        replyNow(b);
-    } else if (!strncmp(cmd, "mapb|", 5)) {
-        if (m.beginUpload(strtoul(cmd + 5, nullptr, 10), err))
-            replyNow("k|ready");
-        else
-            replyNow(("err|Karte: " + err).c_str());
-    } else if (!strcmp(cmd, "mape")) {
-        // wiederholbar: kam die erste Bestätigung nicht an, meldet ein zweites mape einfach wieder „ok“
-        if (!m.isUploading() && m.available() && m.fileSize() == m.expected()) {
-            snprintf(b, sizeof(b), "k|ok|%lu", (unsigned long)m.fileSize());
-            replyNow(b);
-        } else if (m.finishUpload(err)) {
-            snprintf(b, sizeof(b), "k|ok|%lu", (unsigned long)m.fileSize());
-            replyNow(b);
-        } else
-            replyNow(("err|Karte: " + err).c_str());
-    } else if (!strcmp(cmd, "mapx")) {
-        m.remove();
-        replyNow("k|none");
-    } else if (!strcmp(cmd, "mapi")) {
-        if (!m.available())
-            return replyNow("k|none");
-        const MapHeader &h = m.header();
-        snprintf(b, sizeof(b), "k|info|%lu|%u|%ld|%ld|%ld|%ld", (unsigned long)m.fileSize(), (unsigned)h.level, (long)h.latMin,
-                 (long)h.lonMin, (long)h.latMax, (long)h.lonMax);
-        replyNow(b);
-    }
-}
-
-// t|<stück> … t|end|punkte — Inhalt: lat_i,lon_i,zeit je Zeile; id -1 = laufender bzw. neuester Track
-void KiraModule::sendTrack(int id)
-{
-    if (!kiraNav)
-        return reply("err|Navigation nicht verfügbar");
-    if (id < 0)
-        id = kiraNav->latestTrack();
-    uint32_t pts = 0;
-    for (const auto &t : kiraNav->tracks())
-        if (t.id == id)
-            pts = t.points;
-    for (size_t off = 0, n = 0; id >= 0 && n < 380; off += 200, n++) { // Warteschlange fasst 400: Ende-Meldung muss noch hinein
-        std::string c = kiraNav->trackChunk(off, 200, id);
-        if (c.empty())
-            break;
-        reply(("t|" + c).c_str());
-    }
-    reply(("t|end|" + std::to_string(pts)).c_str());
-}
-
-// tk|id|start (Ortszeit, Epoche)|punkte|läuft … tk|end
-void KiraModule::sendTrackList()
-{
-    if (kiraNav)
-        for (const auto &t : kiraNav->tracks()) {
-            char b[64];
-            snprintf(b, sizeof(b), "tk|%u|%lu|%lu|%d", (unsigned)t.id, (unsigned long)t.start, (unsigned long)t.points,
-                     kiraNav->runningTrack() == t.id ? 1 : 0);
-            reply(b);
-        }
-    reply("tk|end");
-}
-
-void KiraModule::sendMenu()
-{
-    // in Stücken, eine Antwort hat höchstens ~230 Byte
-    std::string t = menuText();
-    for (size_t i = 0; i < t.size(); i += 200)
-        reply(("M|" + t.substr(i, 200)).c_str());
-    reply("M|end");
-}
-
-void KiraModule::sendTips()
-{
-    // in Stücken; nie mitten in einem UTF-8-Zeichen trennen (jedes Stück wird einzeln dekodiert)
-    std::string t = tipsText();
-    for (size_t i = 0; i < t.size();) {
-        size_t n = std::min<size_t>(200, t.size() - i);
-        while (n > 1 && i + n < t.size() && (t[i + n] & 0xC0) == 0x80)
-            n--;
-        reply(("T|" + t.substr(i, n)).c_str());
-        i += n;
-    }
-    reply("T|end");
-}
-
-void KiraModule::sendUi()
-{
-    const Settings &s = settings();
-    char out[240];
-    snprintf(out, sizeof(out), "u|%s|%u|%s|%s|%s|%s", s.order, (unsigned)s.pages, s.start, s.replies, s.keys, s.bar);
-    reply(out);
 }
 
 void KiraModule::handleRemote(const meshtastic_MeshPacket &mp, char *cmd)
@@ -805,7 +429,6 @@ void KiraModule::sendMode()
 #endif
     reply(out);
     sendSos();
-    sendAlarms();
     sendSaver();
     // Energie: E|profil (255 = eigene)|akku %|lädt
     // ab 0.8.13: |GPS in Ruhe (0 2 min, 1 5 min, 2 15 min, 3 immer an); ab 0.8.16: |Verbrauch 0,1 %/h (-1 unbekannt)
@@ -817,12 +440,7 @@ void KiraModule::sendMode()
     static const char *const REASONS[] = {"unbekannt", "Einschalten", "extern", "Software", "Absturz", "Watchdog (Interrupt)",
                                           "Watchdog (Task)", "Watchdog", "Tiefschlaf", "Spannungsabfall", "SDIO"};
     int rr = (int)esp_reset_reason();
-    // ab 0.7.3 zusätzlich: volle und schnelle Bildwechsel seit dem Start
-    unsigned long fullN = 0, fastN = 0;
-#if defined(MESHTASTIC_INCLUDE_INKHUD)
-    fullN = NicheGraphics::InkHUD::DisplayHealth::kiraFullCount;
-    fastN = NicheGraphics::InkHUD::DisplayHealth::kiraFastCount;
-#endif
+    unsigned long fullN = 0, fastN = 0; // Bildwechsel (nur E-Ink, beim SX immer 0)
     snprintf(out, sizeof(out), "B|%s|%lu|%lu|%lu|%lu", rr >= 0 && rr < 11 ? REASONS[rr] : "unbekannt", (unsigned long)(millis() / 1000),
              (unsigned long)(ESP.getFreeHeap() / 1024), fullN, fastN);
     reply(out);
@@ -847,14 +465,9 @@ void KiraModule::sendSaver()
     const Settings &s = settings();
     char out[120];
     // Z|wartezeit|stil|auffrischen|bild|text|logo (logo ab 0.7.2; text enthält nie „|“)
-    snprintf(out, sizeof(out), "Z|%u|%u|%u|%d|%s|%u", (unsigned)s.saver, (unsigned)s.saverStyle, (unsigned)s.refresh, saverImageExists() ? 1 : 0,
+    snprintf(out, sizeof(out), "Z|%u|%u|%u|%d|%s|%u", (unsigned)s.saver, (unsigned)s.saverStyle, (unsigned)s.refresh, 0,
              s.saverText, (unsigned)s.saverLogo);
     reply(out);
-}
-
-void KiraModule::sendAlarms()
-{
-    reply(("A|" + alarmsText()).c_str());
 }
 
 void KiraModule::sendInfo()
@@ -948,7 +561,6 @@ void renameDefaultOwner()
 void setupModule()
 {
     settings(); // früh laden (Funkmodus)
-    autoProfileDefault();
     // Knotenliste bei jedem Start leeren (Sven, ab 0.8.8): sie gilt dann nur für das aktuelle Funknetz
     // (Meshtastic oder Kira-Funk, Wechsel nur mit Neustart). Favoriten bleiben. Nachrichten liegen ohnehin nur im RAM.
     if (nodeDB && nodeDB->getNumMeshNodes() > 1) {
@@ -959,14 +571,10 @@ void setupModule()
 #if CUSTOM_FEATURE_RADIO_STATS
     new KiraStatsModule();
 #endif
-#if defined(MESHTASTIC_INCLUDE_INKHUD) || defined(THINKKIRA_SX)
     kiraMessages = new KiraMessageModule();
-#endif
 #ifdef THINKKIRA_SX
     oledSetup(); // eigene OLED-Oberfläche wie 0.1.3
 #endif
-    new KiraNav();
-    new KiraWaypointRx();
 }
 
 } // namespace ThinkKira

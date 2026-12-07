@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #ifdef THINKKIRA
 #include "KiraLive.h"
-#include "KiraNav.h"
 #include "GPSStatus.h"
 #include "KiraSettings.h"
 #include "KiraPower.h"
@@ -22,6 +21,16 @@
 
 namespace ThinkKira
 {
+static std::string clockText(int h, int m) // „16:05“ bzw. „4:05 PM“
+{
+    char b[16];
+    if (config.display.use_12h_clock)
+        snprintf(b, sizeof(b), "%d:%02d %s", h % 12 ? h % 12 : 12, m, h < 12 ? "AM" : "PM");
+    else
+        snprintf(b, sizeof(b), "%02d:%02d", h, m);
+    return b;
+}
+
 static volatile bool busy = false; // Live-Meldung unterwegs
 static uint32_t lastTryMs = 0;
 static std::string status = "noch nicht gesendet";
@@ -343,7 +352,7 @@ static std::string postOne(const Job &job)
         if (code >= 200 && code < 300) {
             uint32_t t = getValidTime(RTCQualityDevice, true);
             if (t)
-                snprintf(b, sizeof(b), "gesendet %s", formatClock(t / 3600 % 24, t / 60 % 60).c_str());
+                snprintf(b, sizeof(b), "gesendet %s", clockText(t / 3600 % 24, t / 60 % 60).c_str());
             else
                 snprintf(b, sizeof(b), "gesendet");
         } else

@@ -44,19 +44,8 @@ class KiraModule : public SinglePortModule
     void sendStats();
     void sendMode();
     void sendSos();
-    void sendAlarms();
     void sendSaver();
     void sendInfo();
-    void sendUi();
-    void sendMenu();
-    void sendTips();
-    void sendWaypoints();
-    void waypointCommand(char *cmd);
-    void sendTrack(int id = -1);
-    void sendTrackList();
-    void mapCommand(char *cmd);
-    std::string menuUpload; // Designer-Menü wird in Stücken übertragen
-    std::string tipsUpload; // eigene Start-Tipps, ebenso
     uint32_t lastPongMs = 0;
     bool pingFromClient = false;
 };
