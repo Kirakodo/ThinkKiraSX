@@ -96,6 +96,33 @@ void KiraModule::handleLocal(char *cmd)
     }
     else if (!strcmp(cmd, "get"))
         sendMode();
+#ifdef THINKKIRA_SX
+    else if (!strcmp(cmd, "kget") || !strncmp(cmd, "kset|design=", 12)) {
+        // Designer per USB/Bluetooth (wie ThinkKiraGAT): kget -> k|order=…, k|pages=…, k|start=…, k|bar=…, k|replies=…,
+        // k|end|version; kset|design=D|… -> k|ok|design oder err|…
+        if (cmd[1] == 's') {
+            if (!oledSetDesign(cmd + 12)) {
+                reply("err|Design ungültig");
+                return;
+            }
+            reply("k|ok|design");
+        }
+        char d[400], line[300];
+        oledDesignLine(d, sizeof(d));
+        static const char *keys[] = {"order", "pages", "start", "bar", "replies"};
+        char *p = strchr(d, '|'); // hinter „D“
+        for (int i = 0; i < 5 && p; i++) {
+            char *f = p + 1;
+            p = i < 4 ? strchr(f, '|') : nullptr;
+            if (p)
+                *p = 0;
+            snprintf(line, sizeof(line), "k|%s=%s", keys[i], f);
+            reply(line);
+        }
+        snprintf(line, sizeof(line), "k|end|%s", THINKKIRA_VERSION);
+        reply(line);
+    }
+#endif
     else if (!strcmp(cmd, "hb")) // Lebenszeichen für die Webseite (erkennt so einen Neustart des Geräts)
         replyNow("hb");
     else if (!strcmp(cmd, "info"))

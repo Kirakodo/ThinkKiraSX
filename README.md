@@ -27,7 +27,7 @@ Basiert auf [ThinkKiraM5](https://github.com/Kirakodo/ThinkKiraM5) (Meshtastic-F
 | lang (0,6 s) | Menü öffnen / auswählen |
 | 3,5 s halten | ausschalten (PRG drücken = wieder an) |
 
-Die Taste RST startet das Gerät neu. Seiten, Startseite, Statuszeile und Schnellantworten stellst du im Designer ein.
+Die Taste RST startet das Gerät neu. Seiten, Startseite, Statuszeile und Schnellantworten stellst du im Designer ein (ohne Gerät oder per USB/Bluetooth).
 
 ## Installieren
 

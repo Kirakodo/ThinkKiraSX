@@ -42,7 +42,7 @@ Test mit Token: `…/firmware.php?releases` liefert `[]` oder eine Liste (nicht 
 
 Reiter im Key-Ordner: **Beschreibung** (README), **Loader**, **Konfigurator**, **Designer**. Keine Übersicht.
 
-**`Designer.php`** (Oberfläche des Bildschirms gestalten, geht auch ohne Gerät; mit Gerät per USB laden/übertragen)
+**`Designer.php`** (Oberfläche des Bildschirms gestalten, geht auch ohne Gerät; mit Gerät per USB oder Bluetooth laden/übertragen)
 ```html
 <link rel="stylesheet" href="/_scripts/php/keylink/thinkkirasx/firmware.php?asset=thinkkira-designer.css">
 <div id="tk-designer"></div>

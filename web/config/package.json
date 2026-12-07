@@ -5,7 +5,7 @@
   "description": "ThinkKiraSX Web-Dateien f\u00fcr devsven.de (Loader)",
   "license": "GPL-3.0-only",
   "scripts": {
-    "build": "vite build && node build.mjs"
+    "build": "vite build && vite build -c vite.designer.config.js && node build.mjs"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

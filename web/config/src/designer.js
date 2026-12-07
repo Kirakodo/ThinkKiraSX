@@ -1,7 +1,12 @@
-// ThinkKiraSX Designer: Oberfläche des OLED (128×64) gestalten. Geht ohne Gerät (Entwurf bleibt im Browser,
-// Export/Import als Datei). Mit Gerät per USB: Design laden und übertragen (Befehl „kira design“).
+// ThinkKiraSX Designer: Oberfläche des OLED (128×64) gestalten, Aufbau wie der Designer von ThinkKiraGAT.
+// Geht ohne Gerät (Entwurf bleibt im Browser, Export/Import als Datei). Mit Gerät per USB oder Bluetooth:
+// Design laden und übertragen (Befehlskanal Port 287: „kget“, „kset|design=D|…“, ab Firmware 0.7.1).
 // Einbau: <div id="tk-designer"></div>
 // SPDX-License-Identifier: GPL-3.0-only
+import "../m5/shim.js";
+import { MeshDevice } from "@meshtastic/core";
+import { TransportSerial } from "../m5/serial.js";
+import { TransportWebBluetooth } from "@meshtastic/transport-web-bluetooth";
 
 const KEY = "thinkkira-sx-design";
 const PAGES = ["Start", "Nachrichten", "Knoten", "Status", "Einstellungen"];
@@ -24,6 +29,8 @@ const WIDGETS = {
 const BAR = { i: "Akku-Symbol", c: "Uhrzeit", p: "Akku in %", m: "Nachrichten (N)", k: "Knoten (K)", w: "WLAN (W)", f: "Funkmodus (Kira/Mesh)" };
 const MAX_REPLIES = 10;
 const MAX_REPLY_LEN = 24;
+const MAX_REPLIES_TOTAL = 169; // passt so in ein Funkpaket zum Gerät
+const KIRA_PORT = 287;
 const DEFAULT = {
   order: "01234",
   pages: "01234",
@@ -89,89 +96,73 @@ let d = (() => {
 let previewPage = 0;
 let previewQuick = false;
 let root;
-const dev = { port: null, reader: null, writer: null, status: "nicht verbunden", version: null, line: null, live: localStorage.getItem("tk-sx-live") !== "0", timer: null };
+const dev = { device: null, transport: null, kind: "", status: "nicht verbunden", version: null, line: null, live: localStorage.getItem("tk-sx-live") !== "0", timer: null };
 
 function changed() {
   localStorage.setItem(KEY, JSON.stringify(d));
   render();
-  if (dev.port && dev.live) {
+  if (dev.device && dev.live) {
     clearTimeout(dev.timer);
-    dev.timer = setTimeout(() => sendDesign(true), 600);
+    dev.timer = setTimeout(() => sendDesign(true), 800);
   }
 }
 
-// ---------- USB (Web Serial) ----------
-async function connect() {
-  if (!("serial" in navigator)) return msg("USB geht nur in Chrome oder Edge am Computer.", true);
+// ---------- Gerät (Meshtastic-Protokoll, USB oder Bluetooth) ----------
+let kbuf = {};
+async function connect(kind) {
+  if (kind === "usb" && !("serial" in navigator)) return msg("USB geht nur in Chrome oder Edge am Computer.", true);
+  if (kind === "ble" && !("bluetooth" in navigator)) return msg("Bluetooth geht nur in Chrome oder Edge.", true);
   try {
-    dev.port = await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x303a }] });
-    await dev.port.open({ baudRate: 115200 });
-    try {
-      await dev.port.setSignals({ dataTerminalReady: true, requestToSend: false });
-    } catch {}
-    dev.writer = dev.port.writable.getWriter();
-    dev.status = "verbunden (USB)";
-    readLoop();
+    dev.status = "verbinde …";
     render();
-    await send("kira design");
+    const transport = kind === "usb" ? await TransportSerial.create(115200) : await TransportWebBluetooth.create();
+    const device = new MeshDevice(transport);
+    Object.assign(dev, { device, transport, kind: kind === "usb" ? "USB" : "Bluetooth" });
+    device.events.onDeviceStatus.subscribe((st) => {
+      if (st === 7) {
+        dev.status = "verbunden (" + dev.kind + ")";
+        render();
+        loadFromDevice(false);
+      } else if (st === 2 && dev.device === device) {
+        reset("getrennt");
+      }
+    });
+    device.events.onMeshPacket.subscribe((p) => {
+      const v = p.payloadVariant?.case === "decoded" ? p.payloadVariant.value : null;
+      if (v && v.portnum === KIRA_PORT) onLine(new TextDecoder().decode(v.payload));
+    });
+    await device.configure();
   } catch (e) {
-    dev.port = null;
+    reset("nicht verbunden");
     msg("Verbinden ging nicht: " + (e.message || e), true);
-    render();
   }
 }
-
-async function disconnect() {
-  try {
-    await dev.reader?.cancel();
-  } catch {}
-  try {
-    dev.writer?.releaseLock();
-    await dev.port?.close();
-  } catch {}
-  Object.assign(dev, { port: null, reader: null, writer: null, version: null, line: null, status: "nicht verbunden" });
+function reset(status) {
+  Object.assign(dev, { device: null, transport: null, version: null, line: null, status });
   render();
 }
-
-async function readLoop() {
-  const dec = new TextDecoder();
-  let buf = "";
-  while (dev.port?.readable) {
-    dev.reader = dev.port.readable.getReader();
-    try {
-      for (;;) {
-        const { value, done } = await dev.reader.read();
-        if (done) break;
-        buf += dec.decode(value, { stream: true });
-        let i;
-        while ((i = buf.indexOf("\n")) >= 0) {
-          onLine(buf.slice(0, i).replace(/\r$/, ""));
-          buf = buf.slice(i + 1);
-        }
-      }
-    } catch {
-      break;
-    } finally {
-      dev.reader.releaseLock();
-    }
-  }
-  if (dev.port) {
-    msg("Verbindung zum Gerät getrennt.", true);
-    dev.port = null;
-    dev.status = "getrennt";
-    render();
-  }
+async function disconnect() {
+  const { device, transport } = dev;
+  reset("getrennt");
+  try {
+    device?.complete?.();
+  } catch {}
+  try {
+    await transport?.disconnect?.();
+  } catch {}
 }
 
 let pendingLoad = false;
 function onLine(line) {
-  if (line.startsWith("V|")) dev.version = line.slice(2);
-  else if (line.startsWith("E|")) msg("Gerät: " + line.slice(2), true);
-  else if (line.startsWith("D|")) {
-    dev.line = line;
+  if (line.startsWith("k|end|")) {
+    dev.version = line.slice(6);
+    const k = kbuf;
+    kbuf = {};
+    if (!k.order) return msg("Die Firmware auf dem Gerät kennt den Designer per USB/Bluetooth noch nicht (ab 0.7.1).", true);
+    dev.line = `D|${k.order}|${k.pages}|${k.start}|${k.bar}|${k.replies ?? ""}`;
     if (pendingLoad) {
       pendingLoad = false;
-      const x = fromLine(line);
+      const x = fromLine(dev.line);
       if (x) {
         d = x;
         localStorage.setItem(KEY, JSON.stringify(d));
@@ -179,22 +170,32 @@ function onLine(line) {
       }
     }
     render();
-  }
+  } else if (line.startsWith("k|ok|design")) {
+    dev.line = toLine(d);
+    render();
+  } else if (line.startsWith("k|")) {
+    const i = line.indexOf("=");
+    if (i > 2) kbuf[line.slice(2, i)] = line.slice(i + 1);
+  } else if (line.startsWith("err|")) msg("Gerät: " + line.slice(4), true);
 }
 
 async function send(text) {
-  if (!dev.writer) return;
-  await dev.writer.write(new TextEncoder().encode(text + "\n"));
+  if (!dev.device) return;
+  await dev.device.sendPacket(new TextEncoder().encode(text), KIRA_PORT, "self", 0, false, false).catch((e) => console.warn(e));
 }
 
-async function loadFromDevice() {
-  pendingLoad = true;
-  await send("kira design");
+async function loadFromDevice(take = true) {
+  pendingLoad = take;
+  kbuf = {};
+  await send("kget");
 }
 
 async function sendDesign(quiet = false) {
-  if (!dev.port) return msg("Erst ein Gerät per USB verbinden.", true);
-  await send("kira design " + toLine(d));
+  if (!dev.device) return msg("Erst ein Gerät per USB oder Bluetooth verbinden.", true);
+  const line = toLine(d);
+  if (line.length > 215 || d.replies.map(clean).filter(Boolean).join(";").length > MAX_REPLIES_TOTAL)
+    return msg(`Schnellantworten zu lang (zusammen höchstens ${MAX_REPLIES_TOTAL} Zeichen).`, true);
+  await send("kset|design=" + line);
   if (!quiet) msg("Design ans Gerät übertragen.");
 }
 
@@ -356,7 +357,7 @@ function drawPreview(cv) {
     text(0, 46, "Bildschirm aus nach 1 min");
   } else {
     bar("Status: Handgerät");
-    text(0, 13, "v0.4.0  Kira-Funk");
+    text(0, 13, "v0.7.1  Kira-Funk");
     text(0, 24, "869.525 MHz  22 dBm");
     text(0, 35, "Duty 0.4%  TX 12 RX 30");
     text(0, 46, "Akku 3.92 V  Lauf 2h05m");
@@ -528,7 +529,7 @@ function repliesCard() {
             btn("Hinzufügen", "fa-plus", "primary", addReply),
           )
         : null,
-      el("div", { class: "form-text" }, `Bis ${MAX_REPLY_LEN} Zeichen, ohne | und ;.`),
+      el("div", { class: "form-text" }, `Bis ${MAX_REPLY_LEN} Zeichen, ohne | und ;. Zusammen höchstens ${MAX_REPLIES_TOTAL} Zeichen (jetzt ${d.replies.join(";").length}).`),
     ),
   );
 }
@@ -540,7 +541,7 @@ function addReply() {
 }
 
 function deviceCard() {
-  const on = !!dev.port;
+  const on = !!dev.device;
   const same = on && dev.line === toLine(d);
   return el(
     "div",
@@ -549,17 +550,17 @@ function deviceCard() {
       "div",
       { class: "d-flex flex-wrap gap-2 align-items-center" },
       el("span", { class: "fw-bold me-1" }, icon("fa-microchip"), "Gerät:"),
-      on ? btn("Trennen", "fa-times", "outline-secondary", disconnect) : btn("USB verbinden", "fa-plug", "primary", connect),
+      on ? btn("Trennen", "fa-times", "outline-secondary", disconnect) : [btn("USB", "fa-plug", "primary", () => connect("usb")), btn("Bluetooth", "fa-bluetooth-b", "outline-primary", () => connect("ble"))],
       el("span", { class: "badge " + (on ? "text-bg-success" : "text-bg-secondary") }, dev.status + (dev.version ? " · ThinkKira SX " + dev.version : "")),
-      on ? el("span", { class: "badge " + (same ? "text-bg-success" : "text-bg-warning") }, same ? "Gerät aktuell" : "Gerät weicht ab") : null,
+      on && dev.line ? el("span", { class: "badge " + (same ? "text-bg-success" : "text-bg-warning") }, same ? "Gerät aktuell" : "Gerät weicht ab") : null,
     ),
     on
       ? el(
           "div",
           { class: "d-flex flex-wrap gap-2 align-items-center border-top mt-2 pt-2" },
-          btn("Vom Gerät laden", "fa-download", "outline-primary", loadFromDevice),
+          btn("Vom Gerät laden", "fa-download", "outline-primary", () => loadFromDevice(true)),
           btn("Aufs Gerät übertragen", "fa-upload", "primary", () => sendDesign()),
-          btn("Gerät auf Standard", "fa-rotate-left", "outline-secondary", () => send("kira design reset")),
+          btn("Gerät auf Standard", "fa-rotate-left", "outline-secondary", () => send("kset|design=" + toLine(DEFAULT)).then(() => loadFromDevice(true))),
           el(
             "div",
             { class: "form-check form-switch mb-0 ms-2" },
@@ -576,7 +577,7 @@ function deviceCard() {
             el("label", { class: "form-check-label", for: "tk-live" }, "Änderungen sofort übertragen"),
           ),
         )
-      : el("div", { class: "form-text" }, "Ohne Gerät: Entwurf bleibt im Browser gespeichert. USB geht in Chrome oder Edge am Computer."),
+      : el("div", { class: "form-text" }, "Ohne Gerät: Entwurf bleibt im Browser gespeichert. USB und Bluetooth gehen in Chrome oder Edge."),
   );
 }
 
