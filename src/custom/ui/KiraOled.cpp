@@ -500,7 +500,11 @@ static void drawMsgs()
         const KiraMessage &m = kiraMessages->get(i);
         char head[48], a[8];
         age(a, sizeof(a), (millis() - m.atMs) / 1000);
-        snprintf(head, sizeof(head), "%s (%s)", m.outgoing ? "Ich" : nameOf(m.from), a);
+        bool priv = m.to != NODENUM_BROADCAST;
+        if (m.outgoing)
+            snprintf(head, sizeof(head), priv ? "Ich an %s (%s)" : "Ich (%s)", priv ? nameOf(m.to) : a, a);
+        else
+            snprintf(head, sizeof(head), priv ? "%s privat (%s)" : "%s (%s)", nameOf(m.from), a);
         d.drawString(0, y, head);
         y += 10;
         if (i == 0) {
@@ -538,7 +542,9 @@ static void drawNodes()
             snprintf(r, sizeof(r), "%.0fdB %s", k->snr, a);
         int y = 13 + i * 12;
         d.setTextAlignment(TEXT_ALIGN_LEFT);
-        d.drawString(0, y, nameOf(k->num));
+        char nm[32];
+        snprintf(nm, sizeof(nm), "%s%s", nodeInfoLiteIsFavorite(k) ? "*" : "", nameOf(k->num));
+        d.drawString(0, y, nm);
         d.setTextAlignment(TEXT_ALIGN_RIGHT);
         d.drawString(128, y, r);
     }
@@ -630,6 +636,69 @@ static void switchRadio()
     rebootAtMsec = millis() + 2500;
 }
 
+// Text in Zeilen umbrechen, die aufs Display passen (für „Lesen“)
+static std::vector<std::string> wrapText(const char *t, int maxW = 122)
+{
+    std::vector<std::string> out;
+    std::string line, word;
+    display->setFont(ArialMT_Plain_10);
+    auto flushWord = [&]() {
+        if (word.empty())
+            return;
+        std::string cand = line.empty() ? word : line + " " + word;
+        if (display->getStringWidth(cand.c_str()) <= maxW) {
+            line = cand;
+        } else {
+            if (!line.empty())
+                out.push_back(line);
+            line = word;
+            while (display->getStringWidth(line.c_str()) > maxW && line.size() > 1) { // sehr langes Wort teilen
+                size_t cut = line.size() - 1;
+                while (cut > 1 && display->getStringWidth(line.substr(0, cut).c_str()) > maxW)
+                    cut--;
+                out.push_back(line.substr(0, cut));
+                line = line.substr(cut);
+            }
+        }
+        word.clear();
+    };
+    for (const char *p = t; *p; p++) {
+        if (*p == ' ' || *p == '\n')
+            flushWord();
+        else
+            word += *p;
+    }
+    flushWord();
+    if (!line.empty())
+        out.push_back(line);
+    return out;
+}
+
+static void readOne(int i)
+{
+    const KiraMessage &k = kiraMessages->get(i);
+    Menu r;
+    r.title = k.outgoing ? "Ich" : nameOf(k.from);
+    for (auto &l : wrapText(k.text))
+        r.items.push_back({l, []() {}});
+    uint32_t to = k.outgoing ? k.to : (k.to == NODENUM_BROADCAST ? NODENUM_BROADCAST : k.from);
+    std::string name = to == NODENUM_BROADCAST ? "alle" : nameOf(to);
+    r.items.push_back({"Antworten", [to, name]() { replyMenu(to, "An " + name); }});
+    pushMenu(r);
+}
+
+static void readMenu()
+{
+    Menu m;
+    m.title = "Lesen";
+    for (int i = 0; i < msgCount(); i++) {
+        const KiraMessage &k = kiraMessages->get(i);
+        std::string l = std::string(k.outgoing ? "Ich" : nameOf(k.from)) + ": " + k.text;
+        m.items.push_back({l, [i]() { readOne(i); }});
+    }
+    pushMenu(m);
+}
+
 static void setRole(int which) // 0 Handgerät, 1 Repeater, 2 Gateway
 {
     config.device.role =
@@ -676,6 +745,17 @@ static void openPageMenu()
     Menu m;
     if (page == P_MSGS) {
         m.title = "Nachrichten";
+        if (msgCount())
+            m.items.push_back({"Lesen", []() { readMenu(); }});
+        for (int i = 0; i < msgCount(); i++) { // Antwort an den Absender der neuesten empfangenen Nachricht
+            const KiraMessage &k = kiraMessages->get(i);
+            if (!k.outgoing) {
+                uint32_t from = k.from;
+                std::string name = nameOf(from);
+                m.items.push_back({"Antwort an " + name, [from, name]() { replyMenu(from, "An " + name); }});
+                break;
+            }
+        }
         m.items.push_back({"Antwort an alle", []() { replyMenu(NODENUM_BROADCAST, "An alle"); }});
         m.items.push_back({"Alle löschen", []() {
                                if (kiraMessages)
@@ -696,6 +776,13 @@ static void openPageMenu()
                                    Menu s;
                                    s.title = name;
                                    s.items.push_back({"Nachricht senden", [num, name]() { replyMenu(num, "An " + name); }});
+                                   bool fav = nodeDB->isFavorite(num);
+                                   s.items.push_back({fav ? "Favorit entfernen" : "Als Favorit", [num, fav]() {
+                                                          nodeDB->set_favorite(!fav, num);
+                                                          nodeDB->saveToDisk(SEGMENT_NODEDATABASE);
+                                                          closeMenus();
+                                                          message(fav ? "Kein Favorit mehr" : "Favorit (bleibt beim Neustart)");
+                                                      }});
                                    pushMenu(s);
                                }});
         }
@@ -983,6 +1070,25 @@ class OledThread : public concurrency::OSThread
         if (offDone)
             return;
         updateAutoCheck(); // mit WLAN: 10 s nach dem Verbinden, dann alle 12 h
+        // Akku schwach: Hinweis bei 15 % und 5 %, danach alle 10 min (nicht am USB)
+        static uint32_t lastLowWarn = 0;
+        static int lastLowLevel = 101;
+        int bat = batteryPercent();
+        bool usb = powerStatus && powerStatus->getHasUSB();
+        if (bat >= 0 && !usb && bat <= 15) {
+            int level = bat <= 5 ? 5 : 15;
+            if (level < lastLowLevel || millis() - lastLowWarn > 600000UL) {
+                lastLowLevel = level;
+                lastLowWarn = millis();
+                char t[32];
+                snprintf(t, sizeof(t), "Akku schwach: %d %%", bat);
+                message(t, 4000);
+            }
+        } else if (bat > 20 || usb) {
+            lastLowLevel = 101;
+        }
+        if (kiraMessages && screenOn && page == P_MSGS && menus.empty())
+            kiraMessages->markRead(); // gesehen
         int prog = updateProgress();
         static int lastProg = -2;
         if (prog >= 0 && (prog != lastProg || millis() + 500 > toastUntil)) { // Update läuft: Fortschritt zeigen
