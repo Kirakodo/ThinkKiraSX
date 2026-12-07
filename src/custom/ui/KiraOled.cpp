@@ -17,6 +17,9 @@
 #include "custom/core/KiraRadio.h"
 #include "custom/core/KiraSettings.h"
 #include "custom/core/KiraUpdate.h"
+#include "custom/core/KiraLang.h"
+#include "custom/core/KiraLive.h"
+#include "PowerFSM.h"
 #include "custom/features.h"
 #include "main.h"
 #include "modules/NodeInfoModule.h"
@@ -177,7 +180,7 @@ static const char *nameOf(uint32_t num)
     meshtastic_NodeInfoLite *n = nodeDB ? nodeDB->getMeshNode(num) : nullptr;
     if (n && nodeInfoLiteHasUser(n) && n->long_name[0])
         return n->long_name;
-    snprintf(b, sizeof(b), "!%08lx", (unsigned long)num);
+    snprintf(b, sizeof(b), tr("!%08lx").c_str(), (unsigned long)num);
     return b;
 }
 
@@ -244,13 +247,13 @@ static bool wifiUp()
 static void wifiText(char *b, size_t n)
 {
     if (!config.network.wifi_enabled)
-        snprintf(b, n, "WLAN: aus");
+        snprintf(b, n, "%s", tr("WLAN: aus").c_str());
     else if (!config.network.wifi_ssid[0])
-        snprintf(b, n, "WLAN: kein Netz eingetragen");
+        snprintf(b, n, "%s", tr("WLAN: kein Netz eingetragen").c_str());
     else if (wifiUp())
-        snprintf(b, n, "WLAN: %s", config.network.wifi_ssid);
+        snprintf(b, n, tr("WLAN: %s").c_str(), config.network.wifi_ssid);
     else
-        snprintf(b, n, "WLAN: sucht %s", config.network.wifi_ssid);
+        snprintf(b, n, tr("WLAN: sucht %s").c_str(), config.network.wifi_ssid);
 }
 
 static bool sendPing()
@@ -300,6 +303,7 @@ struct Menu {
     std::string title;
     std::vector<MenuItem> items;
     int sel = 0;
+    bool raw = false; // Einträge sind Nutzertext (Nachrichten, Namen): nicht übersetzen
 };
 static std::vector<Menu> menus;
 static uint32_t checkingSince = 0; // „Update suchen“ gedrückt: Ergebnis kurz anzeigen
@@ -334,6 +338,8 @@ static void wake()
 
 static void message(const char *text, uint32_t ms = 1500)
 {
+    std::string t = tr(text);
+    text = t.c_str();
     strncpy(toast, text, sizeof(toast) - 1);
     toast[sizeof(toast) - 1] = 0;
     toastUntil = millis() + ms;
@@ -353,8 +359,10 @@ static void age(char *out, size_t n, uint32_t s)
         snprintf(out, n, "%lud", (unsigned long)(s / 86400));
 }
 
-static void statusBar(const char *title)
+static void statusBar(const char *titleDe)
 {
+    std::string titleTr = tr(titleDe);
+    const char *title = titleTr.c_str();
     SSD1306Wire &d = *display;
     d.setFont(ArialMT_Plain_10);
     d.setTextAlignment(TEXT_ALIGN_LEFT);
@@ -378,13 +386,13 @@ static void statusBar(const char *title)
             continue;
         if (c == 'p') {
             if (p < 0)
-                snprintf(b, sizeof(b), "USB");
+                snprintf(b, sizeof(b), tr("USB").c_str());
             else
-                snprintf(b, sizeof(b), "%d%%", p);
+                snprintf(b, sizeof(b), tr("%d%%").c_str(), p);
         } else if (c == 'm') {
-            snprintf(b, sizeof(b), "N%d", msgCount());
+            snprintf(b, sizeof(b), tr("N%d").c_str(), msgCount());
         } else if (c == 'k') {
-            snprintf(b, sizeof(b), "K%d", nodeCount());
+            snprintf(b, sizeof(b), tr("K%d").c_str(), nodeCount());
         } else if (c == 'c') {
             if (!clockText(b, sizeof(b)))
                 continue; // ohne Uhrzeit nichts zeigen
@@ -428,39 +436,39 @@ static void drawStart()
             y += 18;
             continue;
         case 'k':
-            snprintf(l, sizeof(l), "Knoten: %d", nodeCount());
+            snprintf(l, sizeof(l), tr("Knoten: %d").c_str(), nodeCount());
             break;
         case 'm':
-            snprintf(l, sizeof(l), "Nachrichten: %d", msgCount());
+            snprintf(l, sizeof(l), tr("Nachrichten: %d").c_str(), msgCount());
             break;
         case 'l':
             if (msgCount()) {
                 const KiraMessage &m = kiraMessages->get(0);
-                snprintf(l, sizeof(l), "%s: %s", m.outgoing ? "Ich" : nameOf(m.from), m.text);
+                snprintf(l, sizeof(l), tr("%s: %s").c_str(), m.outgoing ? tr("Ich").c_str() : nameOf(m.from), m.text);
             } else
-                snprintf(l, sizeof(l), "keine Nachricht");
+                snprintf(l, sizeof(l), tr("keine Nachricht").c_str());
             break;
         case 's': {
             const HeardPacket &h = radioStats().heard[0];
             if (h.atMs)
-                snprintf(l, sizeof(l), "%s %d dBm", nameOf(h.from), h.rssi);
+                snprintf(l, sizeof(l), tr("%s %d dBm").c_str(), nameOf(h.from), h.rssi);
             else
-                snprintf(l, sizeof(l), "noch kein Signal");
+                snprintf(l, sizeof(l), tr("noch kein Signal").c_str());
             break;
         }
         case 'b':
             if (batteryPercent() < 0)
-                snprintf(l, sizeof(l), "Akku: keiner (USB)");
+                snprintf(l, sizeof(l), tr("Akku: keiner (USB)").c_str());
             else
-                snprintf(l, sizeof(l), "Akku: %.2f V  %d%%", batteryVolts(), batteryPercent());
+                snprintf(l, sizeof(l), tr("Akku: %.2f V  %d%%").c_str(), batteryVolts(), batteryPercent());
             break;
         case 'u': {
             uint32_t up = millis() / 60000;
-            snprintf(l, sizeof(l), "Laufzeit: %luh%02lum", (unsigned long)(up / 60), (unsigned long)(up % 60));
+            snprintf(l, sizeof(l), tr("Laufzeit: %luh%02lum").c_str(), (unsigned long)(up / 60), (unsigned long)(up % 60));
             break;
         }
         case 'h':
-            snprintf(l, sizeof(l), "lang = Menü, doppelt = zurück");
+            snprintf(l, sizeof(l), tr("lang = Menü, doppelt = zurück").c_str());
             break;
         case 'c':
             d.setFont(ArialMT_Plain_16);
@@ -472,10 +480,10 @@ static void drawStart()
             wifiText(l, sizeof(l));
             break;
         case 'f':
-            snprintf(l, sizeof(l), "Funk: %s", radioModeName(settings().radioMode));
+            snprintf(l, sizeof(l), tr("Funk: %s").c_str(), tr(radioModeName(settings().radioMode)).c_str());
             break;
         case 'r':
-            snprintf(l, sizeof(l), "Rolle: %s", roleName());
+            snprintf(l, sizeof(l), tr("Rolle: %s").c_str(), tr(roleName()).c_str());
             break;
         }
         if (l[0]) {
@@ -491,8 +499,8 @@ static void drawMsgs()
     statusBar("Nachrichten");
     d.setTextAlignment(TEXT_ALIGN_LEFT);
     if (msgCount() == 0) {
-        d.drawString(0, 16, "Noch keine Nachrichten.");
-        d.drawString(0, 34, "lang = Menü (Antworten)");
+        d.drawString(0, 16, tr("Noch keine Nachrichten.").c_str());
+        d.drawString(0, 34, tr("lang = Menü (Antworten)").c_str());
         return;
     }
     int y = 13; // neueste Nachricht groß, darunter ältere
@@ -502,9 +510,9 @@ static void drawMsgs()
         age(a, sizeof(a), (millis() - m.atMs) / 1000);
         bool priv = m.to != NODENUM_BROADCAST;
         if (m.outgoing)
-            snprintf(head, sizeof(head), priv ? "Ich an %s (%s)" : "Ich (%s)", priv ? nameOf(m.to) : a, a);
+            snprintf(head, sizeof(head), tr(priv ? "Ich an %s (%s)" : "Ich (%s)").c_str(), priv ? nameOf(m.to) : a, a);
         else
-            snprintf(head, sizeof(head), priv ? "%s privat (%s)" : "%s (%s)", nameOf(m.from), a);
+            snprintf(head, sizeof(head), tr(priv ? "%s privat (%s)" : "%s (%s)").c_str(), nameOf(m.from), a);
         d.drawString(0, y, head);
         y += 10;
         if (i == 0) {
@@ -525,7 +533,7 @@ static void drawNodes()
     d.setTextAlignment(TEXT_ALIGN_LEFT);
     int n = nodeCount();
     if (n == 0) {
-        d.drawString(0, 16, "Noch niemand gehört.");
+        d.drawString(0, 16, tr("Noch niemand gehört.").c_str());
         return;
     }
     if (scroll > n - 1)
@@ -537,13 +545,13 @@ static void drawNodes()
         char a[8], r[20];
         age(a, sizeof(a), sinceLastSeen(k));
         if (k->has_hops_away && k->hops_away > 0)
-            snprintf(r, sizeof(r), "%uH %s", (unsigned)k->hops_away, a);
+            snprintf(r, sizeof(r), tr("%uH %s").c_str(), (unsigned)k->hops_away, a);
         else
-            snprintf(r, sizeof(r), "%.0fdB %s", k->snr, a);
+            snprintf(r, sizeof(r), tr("%.0fdB %s").c_str(), k->snr, a);
         int y = 13 + i * 12;
         d.setTextAlignment(TEXT_ALIGN_LEFT);
         char nm[32];
-        snprintf(nm, sizeof(nm), "%s%s", nodeInfoLiteIsFavorite(k) ? "*" : "", nameOf(k->num));
+        snprintf(nm, sizeof(nm), tr("%s%s").c_str(), nodeInfoLiteIsFavorite(k) ? "*" : "", nameOf(k->num));
         d.drawString(0, y, nm);
         d.setTextAlignment(TEXT_ALIGN_RIGHT);
         d.drawString(128, y, r);
@@ -554,21 +562,21 @@ static void drawStatus()
 {
     SSD1306Wire &d = *display;
     char title[24];
-    snprintf(title, sizeof(title), "Status: %s", roleName());
+    snprintf(title, sizeof(title), tr("Status: %s").c_str(), tr(roleName()).c_str());
     statusBar(title);
     d.setTextAlignment(TEXT_ALIGN_LEFT);
     char l[64];
-    snprintf(l, sizeof(l), "v%s  %s", THINKKIRA_VERSION, radioModeName(settings().radioMode));
+    snprintf(l, sizeof(l), tr("v%s  %s").c_str(), THINKKIRA_VERSION, tr(radioModeName(settings().radioMode)).c_str());
     d.drawString(0, 13, l);
     float mhz = RadioLibInterface::instance ? RadioLibInterface::instance->getFreq() : 0;
-    snprintf(l, sizeof(l), "%.3f MHz  %d dBm", mhz, (int)config.lora.tx_power);
+    snprintf(l, sizeof(l), tr("%.3f MHz  %d dBm").c_str(), mhz, (int)config.lora.tx_power);
     d.drawString(0, 24, l);
     RadioCounters c = radioCounters();
-    snprintf(l, sizeof(l), "Duty %.1f%%  TX %lu RX %lu", airTime ? airTime->utilizationTXPercent() : 0.0f,
+    snprintf(l, sizeof(l), tr("Duty %.1f%%  TX %lu RX %lu").c_str(), airTime ? airTime->utilizationTXPercent() : 0.0f,
              (unsigned long)c.txGood, (unsigned long)c.rxGood);
     d.drawString(0, 35, l);
     uint32_t up = millis() / 60000;
-    snprintf(l, sizeof(l), "Akku %.2f V  Lauf %luh%02lum", batteryVolts(), (unsigned long)(up / 60),
+    snprintf(l, sizeof(l), tr("Akku %.2f V  Lauf %luh%02lum").c_str(), batteryVolts(), (unsigned long)(up / 60),
              (unsigned long)(up % 60));
     d.drawString(0, 46, l);
 }
@@ -584,13 +592,16 @@ static void drawMenu()
     for (int i = 0; i < 4 && first + i < n; i++) {
         int idx = first + i;
         int y = 14 + i * 11;
+        const std::string &lab = m.items[idx].label;
+        // „« Zurück“ und feste Texte übersetzen; Nachrichten, Namen und Antworten bleiben wie sie sind
+        std::string shown = (m.raw && lab != "« Zurück") ? lab : tr(lab.c_str());
         if (idx == m.sel) {
             d.fillRect(0, y, 128, 11);
             d.setColor(BLACK);
-            d.drawString(2, y - 1, m.items[idx].label.c_str());
+            d.drawString(2, y - 1, shown.c_str());
             d.setColor(WHITE);
         } else {
-            d.drawString(2, y - 1, m.items[idx].label.c_str());
+            d.drawString(2, y - 1, shown.c_str());
         }
     }
 }
@@ -615,6 +626,7 @@ static void replyMenu(uint32_t to, const std::string &title)
 {
     Menu m;
     m.title = title;
+    m.raw = true;
     for (int i = 0; i < design.nReplies; i++) {
         std::string t = design.replies[i];
         m.items.push_back({t, [t, to]() {
@@ -634,6 +646,87 @@ static void switchRadio()
     closeMenus();
     message(want == RADIO_KIRA ? "Kira-Funk, Neustart" : "Meshtastic, Neustart", 3000);
     rebootAtMsec = millis() + 2500;
+}
+
+// ---------------------------------------------------------------- SOS (wie M5, ohne GPS)
+enum SosState { SOS_OFF, SOS_COUNT, SOS_ACTIVE };
+static SosState sos = SOS_OFF;
+static uint32_t sosAt = 0, sosLastSend = 0;
+static uint16_t sosCount = 0;
+static const char *SOS_END = "SOS beendet - alles in Ordnung."; // Text wie M5 (andere Geräte erkennen ihn)
+
+static void sendSos()
+{
+    const Settings &st = settings();
+    char text[160];
+    snprintf(text, sizeof(text), "%s - Position unbekannt (kein GPS)", st.sosText);
+    bool mesh = st.sosMode != 2 || st.sosMesh;
+    if (kiraMessages && mesh)
+        kiraMessages->send(text, NODENUM_BROADCAST, st.sosChannel);
+    if (st.sosMode == 2)
+        sosWebhooks(st.sosText, true);
+    sosLastSend = millis();
+    sosCount++;
+    LOG_INFO("[Kira] SOS gesendet (%u)", (unsigned)sosCount);
+}
+
+static void startSosCountdown()
+{
+    menus.clear();
+    sos = SOS_COUNT;
+    sosAt = millis();
+    lastDraw = 0;
+}
+
+static void startSos()
+{
+    sos = SOS_ACTIVE;
+    sosCount = 0;
+    if (settings().liveUrl[0]) // Live-Link eingetragen: bei SOS Live an (wie M5)
+        liveSos(true);
+    sendSos();
+    lastDraw = 0;
+}
+
+static void stopSos()
+{
+    bool wasActive = sos == SOS_ACTIVE;
+    sos = SOS_OFF;
+    const Settings &st = settings();
+    if (wasActive) {
+        if (kiraMessages && (st.sosMode != 2 || st.sosMesh))
+            kiraMessages->send(SOS_END, NODENUM_BROADCAST, st.sosChannel);
+        if (st.sosMode == 2)
+            sosWebhooks(SOS_END, false);
+        if (st.liveUrl[0])
+            liveSos(false);
+    }
+    message(wasActive ? "SOS beendet" : "SOS abgebrochen", 2500);
+}
+
+static void drawSos()
+{
+    SSD1306Wire &d = *display;
+    d.setTextAlignment(TEXT_ALIGN_CENTER);
+    char l[48];
+    if (sos == SOS_COUNT) {
+        uint32_t left = settings().sosDelay * 1000UL > millis() - sosAt ? settings().sosDelay * 1000UL - (millis() - sosAt) : 0;
+        d.setFont(ArialMT_Plain_16);
+        snprintf(l, sizeof(l), tr("SOS in %lu s").c_str(), (unsigned long)((left + 999) / 1000));
+        d.drawString(64, 8, l);
+        d.setFont(ArialMT_Plain_10);
+        d.drawString(64, 34, tr("Taste = abbrechen").c_str());
+    } else {
+        d.fillRect(0, 0, 128, 20);
+        d.setColor(BLACK);
+        d.setFont(ArialMT_Plain_16);
+        d.drawString(64, 1, tr("SOS aktiv").c_str());
+        d.setColor(WHITE);
+        d.setFont(ArialMT_Plain_10);
+        snprintf(l, sizeof(l), tr("gesendet: %u x, alle %u s").c_str(), (unsigned)sosCount, (unsigned)settings().sosRepeat);
+        d.drawString(64, 26, l);
+        d.drawString(64, 42, tr("lang drücken = beenden").c_str());
+    }
 }
 
 // Text in Zeilen umbrechen, die aufs Display passen (für „Lesen“)
@@ -678,12 +771,13 @@ static void readOne(int i)
 {
     const KiraMessage &k = kiraMessages->get(i);
     Menu r;
-    r.title = k.outgoing ? "Ich" : nameOf(k.from);
+    r.title = k.outgoing ? tr("Ich") : std::string(nameOf(k.from));
+    r.raw = true;
     for (auto &l : wrapText(k.text))
         r.items.push_back({l, []() {}});
     uint32_t to = k.outgoing ? k.to : (k.to == NODENUM_BROADCAST ? NODENUM_BROADCAST : k.from);
     std::string name = to == NODENUM_BROADCAST ? "alle" : nameOf(to);
-    r.items.push_back({"Antworten", [to, name]() { replyMenu(to, "An " + name); }});
+    r.items.push_back({"Antworten", [to, name]() { replyMenu(to, "Nachricht an " + name); }});
     pushMenu(r);
 }
 
@@ -691,9 +785,10 @@ static void readMenu()
 {
     Menu m;
     m.title = "Lesen";
+    m.raw = true;
     for (int i = 0; i < msgCount(); i++) {
         const KiraMessage &k = kiraMessages->get(i);
-        std::string l = std::string(k.outgoing ? "Ich" : nameOf(k.from)) + ": " + k.text;
+        std::string l = (k.outgoing ? tr("Ich") : std::string(nameOf(k.from))) + ": " + k.text;
         m.items.push_back({l, [i]() { readOne(i); }});
     }
     pushMenu(m);
@@ -711,6 +806,15 @@ static void setRole(int which) // 0 Handgerät, 1 Repeater, 2 Gateway
     else
         message("Neustart …", 3000);
     rebootAtMsec = millis() + 3000;
+}
+
+static void setSaving(bool on) // Sparen: Schlafmodus zwischen Funk und Tastendruck (Meshtastic „power saving“)
+{
+    config.power.is_power_saving = on;
+    nodeDB->saveToDisk(SEGMENT_CONFIG);
+    closeMenus();
+    message("Neustart …", 3000);
+    rebootAtMsec = millis() + 2000;
 }
 
 static void setScreen(uint32_t secs) // 0 = immer an
@@ -752,7 +856,7 @@ static void openPageMenu()
             if (!k.outgoing) {
                 uint32_t from = k.from;
                 std::string name = nameOf(from);
-                m.items.push_back({"Antwort an " + name, [from, name]() { replyMenu(from, "An " + name); }});
+                m.items.push_back({"Antwort an " + name, [from, name]() { replyMenu(from, "Nachricht an " + name); }});
                 break;
             }
         }
@@ -765,6 +869,7 @@ static void openPageMenu()
                            }});
     } else if (page == P_NODES) {
         m.title = "Knoten wählen";
+        m.raw = true;
         int n = nodeCount();
         for (int i = 0; i < n && i < 20; i++) {
             meshtastic_NodeInfoLite *k = nodeAt(i);
@@ -775,7 +880,7 @@ static void openPageMenu()
             m.items.push_back({name, [num, name]() {
                                    Menu s;
                                    s.title = name;
-                                   s.items.push_back({"Nachricht senden", [num, name]() { replyMenu(num, "An " + name); }});
+                                   s.items.push_back({"Nachricht senden", [num, name]() { replyMenu(num, "Nachricht an " + name); }});
                                    bool fav = nodeDB->isFavorite(num);
                                    s.items.push_back({fav ? "Favorit entfernen" : "Als Favorit", [num, fav]() {
                                                           nodeDB->set_favorite(!fav, num);
@@ -832,6 +937,19 @@ static void openPageMenu()
                                }
                                pushMenu(b);
                            }});
+        m.items.push_back({"Energie", []() {
+                               Menu e;
+                               e.title = "Energie";
+                               bool save = config.power.is_power_saving;
+                               e.items.push_back({std::string(save ? "" : "* ") + "Normal", []() { setSaving(false); }});
+                               e.items.push_back({std::string(save ? "* " : "") + "Sparen (Schlaf)", []() { setSaving(true); }});
+                               pushMenu(e);
+                           }});
+        m.items.push_back({english() ? "Sprache: Deutsch" : "Sprache: English", []() {
+                               setEnglish(!english());
+                               closeMenus();
+                               message(english() ? "Sprache: English" : "Sprache: Deutsch");
+                           }});
         addUpdateItem(m);
         m.items.push_back({"Neustart", []() {
                                closeMenus();
@@ -840,6 +958,7 @@ static void openPageMenu()
                            }});
     } else {
         m.title = "Menü";
+        m.items.push_back({"SOS senden", []() { startSosCountdown(); }});
         m.items.push_back({"Ping senden", []() {
                                closeMenus();
                                message(sendPing() ? "Ping gesendet" : "Senden geht nicht");
@@ -861,19 +980,21 @@ static void drawSettings()
     statusBar("Einstellungen");
     d.setTextAlignment(TEXT_ALIGN_LEFT);
     char l[64];
-    snprintf(l, sizeof(l), "Funk: %s", radioModeName(settings().radioMode));
+    snprintf(l, sizeof(l), tr("Funk: %s").c_str(), tr(radioModeName(settings().radioMode)).c_str());
     d.drawString(0, 13, l);
-    snprintf(l, sizeof(l), "Rolle: %s", roleName());
+    snprintf(l, sizeof(l), tr("Rolle: %s").c_str(), tr(roleName()).c_str());
     d.drawString(0, 24, l);
     wifiText(l, sizeof(l));
     d.drawString(0, 35, l);
     uint32_t off = screenOffMs();
-    if (!off)
-        snprintf(l, sizeof(l), "Bildschirm: immer an");
+    if (config.power.is_power_saving)
+        snprintf(l, sizeof(l), "%s", tr("Energie: sparen").c_str());
+    else if (!off)
+        snprintf(l, sizeof(l), tr("Bildschirm: immer an").c_str());
     else if (off < 60000)
-        snprintf(l, sizeof(l), "Bildschirm aus nach %lu s", (unsigned long)(off / 1000));
+        snprintf(l, sizeof(l), tr("Bildschirm aus nach %lu s").c_str(), (unsigned long)(off / 1000));
     else
-        snprintf(l, sizeof(l), "Bildschirm aus nach %lu min", (unsigned long)(off / 60000));
+        snprintf(l, sizeof(l), tr("Bildschirm aus nach %lu min").c_str(), (unsigned long)(off / 60000));
     d.drawString(0, 46, l);
 }
 
@@ -885,9 +1006,9 @@ static void draw()
     if (holdMs >= 1500) {
         d.setTextAlignment(TEXT_ALIGN_CENTER);
         d.setFont(ArialMT_Plain_16);
-        d.drawString(64, 14, "Ausschalten");
+        d.drawString(64, 14, tr("Ausschalten").c_str());
         d.setFont(ArialMT_Plain_10);
-        d.drawString(64, 34, "weiter halten …");
+        d.drawString(64, 34, tr("weiter halten …").c_str());
         uint32_t held = holdMs - 1500 > 2000 ? 2000 : holdMs - 1500;
         d.drawRect(4, 50, 120, 8);
         d.fillRect(4, 50, held * 120 / 2000, 8);
@@ -895,6 +1016,8 @@ static void draw()
         d.setTextAlignment(TEXT_ALIGN_CENTER);
         d.setFont(ArialMT_Plain_16);
         d.drawStringMaxWidth(64, 18, 124, toast);
+    } else if (sos != SOS_OFF) {
+        drawSos();
     } else if (!menus.empty()) {
         drawMenu();
     } else {
@@ -923,6 +1046,13 @@ static void shortPress()
 {
     bool wasOff = !screenOn;
     wake();
+    if (sos == SOS_COUNT) { // jede Taste bricht den Countdown ab
+        sos = SOS_OFF;
+        message("SOS abgebrochen", 2000);
+        return;
+    }
+    if (sos == SOS_ACTIVE)
+        return; // nur lang drücken beendet
     if (wasOff)
         return; // erster Druck weckt nur
     if (!menus.empty()) {
@@ -944,6 +1074,13 @@ static void doublePress()
 {
     bool wasOff = !screenOn;
     wake();
+    if (sos == SOS_COUNT) { // jede Taste bricht den Countdown ab
+        sos = SOS_OFF;
+        message("SOS abgebrochen", 2000);
+        return;
+    }
+    if (sos == SOS_ACTIVE)
+        return; // nur lang drücken beendet
     if (wasOff)
         return;
     if (!menus.empty()) {
@@ -962,6 +1099,15 @@ static void longPress()
 {
     bool wasOff = !screenOn;
     wake();
+    if (sos == SOS_COUNT) { // jede Taste bricht den Countdown ab
+        sos = SOS_OFF;
+        message("SOS abgebrochen", 2000);
+        return;
+    }
+    if (sos == SOS_ACTIVE) {
+        stopSos();
+        return;
+    }
     if (wasOff)
         return;
     if (menus.empty()) {
@@ -980,9 +1126,9 @@ static void powerOff()
     d.clear();
     d.setTextAlignment(TEXT_ALIGN_CENTER);
     d.setFont(ArialMT_Plain_16);
-    d.drawString(64, 14, "Aus");
+    d.drawString(64, 14, tr("Aus").c_str());
     d.setFont(ArialMT_Plain_10);
-    d.drawString(64, 38, "PRG drücken = an");
+    d.drawString(64, 38, tr("PRG drücken = an").c_str());
     d.display();
     delay(1200);
     d.displayOff();
@@ -1032,6 +1178,7 @@ class OledThread : public concurrency::OSThread
         }
         if (down && !btnDown) {
             btnDown = true;
+            powerFSM.trigger(EVENT_PRESS); // im Sparmodus wach bleiben
             btnSince = now;
         } else if (down && btnDown) {
             uint32_t held = now - btnSince;
@@ -1070,6 +1217,28 @@ class OledThread : public concurrency::OSThread
         if (offDone)
             return;
         updateAutoCheck(); // mit WLAN: 10 s nach dem Verbinden, dann alle 12 h
+        // SOS: Countdown, dann wiederholt senden
+        if (sos == SOS_COUNT) {
+            wake();
+            if (millis() - sosAt >= settings().sosDelay * 1000UL)
+                startSos();
+            else if (millis() - lastDraw > 200)
+                lastDraw = 0;
+        } else if (sos == SOS_ACTIVE) {
+            wake();
+            if (millis() - sosLastSend >= settings().sosRepeat * 1000UL)
+                sendSos();
+        }
+        // SOS von einem anderen Gerät
+        static uint16_t sosSeen = 0;
+        if (kiraMessages && kiraMessages->sos().starts != sosSeen) {
+            sosSeen = kiraMessages->sos().starts;
+            if (kiraMessages->sos().active) {
+                std::string t = tr("SOS von ") + nameOf(kiraMessages->sos().from) + "!";
+                message(t.c_str(), 10000);
+                powerFSM.trigger(EVENT_PRESS);
+            }
+        }
         // Akku schwach: Hinweis bei 15 % und 5 %, danach alle 10 min (nicht am USB)
         static uint32_t lastLowWarn = 0;
         static int lastLowLevel = 101;
@@ -1081,7 +1250,7 @@ class OledThread : public concurrency::OSThread
                 lastLowLevel = level;
                 lastLowWarn = millis();
                 char t[32];
-                snprintf(t, sizeof(t), "Akku schwach: %d %%", bat);
+                snprintf(t, sizeof(t), tr("Akku schwach: %d %%").c_str(), bat);
                 message(t, 4000);
             }
         } else if (bat > 20 || usb) {
@@ -1094,7 +1263,7 @@ class OledThread : public concurrency::OSThread
         if (prog >= 0 && (prog != lastProg || millis() + 500 > toastUntil)) { // Update läuft: Fortschritt zeigen
             lastProg = prog;
             char t[32];
-            snprintf(t, sizeof(t), "Update %d %%", prog);
+            snprintf(t, sizeof(t), tr("Update %d %%").c_str(), prog);
             message(t, 1000);
         }
         if (checkingSince) {
