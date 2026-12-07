@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 const KEY = "thinkkira-sx-design";
-const PAGES = ["Start", "Nachrichten", "Knoten", "Status"];
+const PAGES = ["Start", "Nachrichten", "Knoten", "Status", "Einstellungen"];
 const STATUS = 3;
 const WIDGETS = {
   n: "Gerätename (groß)",
@@ -14,16 +14,21 @@ const WIDGETS = {
   s: "Letztes Signal",
   b: "Akku (Volt und %)",
   u: "Laufzeit",
-  h: "Hinweis „lang drücken = Ping“",
+  h: "Hinweis zur Bedienung",
+  c: "Uhrzeit (groß)",
+  w: "WLAN",
+  f: "Funkmodus",
+  r: "Rolle",
 };
-const BAR = { i: "Akku-Symbol", p: "Akku in %", m: "Nachrichten (N)", k: "Knoten (K)" }; // passt nicht alles neben den Titel, fällt K/N weg
+// passt nicht alles neben den Titel, fallen die hinteren weg (Reihenfolge wie am Gerät: Uhrzeit, %, N, K, WLAN, Funk)
+const BAR = { i: "Akku-Symbol", c: "Uhrzeit", p: "Akku in %", m: "Nachrichten (N)", k: "Knoten (K)", w: "WLAN (W)", f: "Funkmodus (Kira/Mesh)" };
 const MAX_REPLIES = 10;
 const MAX_REPLY_LEN = 24;
 const DEFAULT = {
-  order: "0123",
-  pages: "0123",
-  start: "nkmh",
-  bar: "pik",
+  order: "01234",
+  pages: "01234",
+  start: "cnkmh",
+  bar: "ipck",
   replies: ["OK", "Ja", "Nein", "Bin unterwegs", "Komme gleich", "Alles gut", "Ruf mich an", "Brauche Hilfe"],
 };
 
@@ -52,9 +57,14 @@ const uniq = (s, allowed) => [...new Set(String(s ?? ""))].filter((c) => allowed
 function normalize(x) {
   const d = copy(DEFAULT);
   if (!x || typeof x !== "object") return d;
-  const order = uniq(x.order, "0123");
-  if (order.length === 4) d.order = order;
-  d.pages = uniq(x.pages ?? d.pages, "0123");
+  let order = uniq(x.order, "01234");
+  let pages = uniq(x.pages ?? d.pages, "01234");
+  if (order.length === 4 && !order.includes("4")) {
+    order += "4"; // Design von vor 0.4.0: Einstellungen hinten an und eingeschaltet
+    pages += "4";
+  }
+  if (order.length === 5) d.order = order;
+  d.pages = pages;
   if (!d.pages.includes("3")) d.pages += "3";
   if (typeof x.start === "string") d.start = uniq(x.start, Object.keys(WIDGETS).join(""));
   if (typeof x.bar === "string") d.bar = uniq(x.bar, Object.keys(BAR).join(""));
@@ -225,7 +235,7 @@ function msg(text, bad = false) {
 }
 
 // ---------- Vorschau 128×64 (wie die Firmware zeichnet) ----------
-const SAMPLE = { name: "Kira-1A2B", nodes: 3, msgs: 2, volt: 3.92, pct: 78, last: { from: "Anna", text: "Bin gleich da" }, sig: "Anna -87 dBm" };
+const SAMPLE = { name: "ThinkKira 1a2b", nodes: 3, msgs: 2, volt: 3.92, pct: 78, last: { from: "Anna", text: "Bin gleich da" }, sig: "Anna -87 dBm", time: "14:05" };
 
 function seqOf() {
   const s = [...d.order].filter((c) => d.pages.includes(c)).map(Number);
@@ -264,9 +274,12 @@ function drawPreview(cv) {
       x -= 20;
     }
     for (const [c, t] of [
+      ["c", SAMPLE.time],
       ["p", SAMPLE.pct + "%"],
       ["m", "N" + SAMPLE.msgs],
       ["k", "K" + SAMPLE.nodes],
+      ["w", "W"],
+      ["f", "Kira"],
     ]) {
       if (!d.bar.includes(c)) continue;
       if (x - g.measureText(t).width < titleEnd) break; // wie das Gerät: nicht in den Titel schreiben
@@ -285,9 +298,9 @@ function drawPreview(cv) {
     let y = 14;
     for (const w of d.start) {
       if (y >= 54) break;
-      if (w === "n") {
+      if (w === "n" || w === "c") {
         font(16);
-        text(64, y, SAMPLE.name, "center");
+        text(64, y, w === "n" ? SAMPLE.name : SAMPLE.time, "center");
         y += 18;
         continue;
       }
@@ -299,13 +312,16 @@ function drawPreview(cv) {
         s: SAMPLE.sig,
         b: `Akku: ${SAMPLE.volt.toFixed(2)} V  ${SAMPLE.pct}%`,
         u: "Laufzeit: 2h05m",
-        h: "lang drücken = Ping",
+        h: "lang = Menü, doppelt = zurück",
+        w: "WLAN: Zuhause",
+        f: "Funk: Kira-Funk",
+        r: "Rolle: Handgerät",
       }[w];
       text(64, y, t, "center");
       y += 12;
     }
   } else if (page === 1 && previewQuick) {
-    bar("Antwort wählen");
+    bar("An alle");
     const list = [...d.replies, "« Zurück"].slice(0, 4);
     list.forEach((r, i) => {
       const y = 14 + i * 11;
@@ -332,9 +348,15 @@ function drawPreview(cv) {
       text(0, 13 + i * 12, n);
       text(128, 13 + i * 12, r, "right");
     });
+  } else if (page === 4) {
+    bar("Einstellungen");
+    text(0, 13, "Funk: Kira-Funk");
+    text(0, 24, "Rolle: Handgerät");
+    text(0, 35, "WLAN: aus");
+    text(0, 46, "Bildschirm aus nach 1 min");
   } else {
-    bar("Status");
-    text(0, 13, "v0.1  FEM V4.3");
+    bar("Status: Handgerät");
+    text(0, 13, "v0.4.0  Kira-Funk");
     text(0, 24, "869.525 MHz  22 dBm");
     text(0, 35, "Duty 0.4%  TX 12 RX 30");
     text(0, 46, "Akku 3.92 V  Lauf 2h05m");
@@ -397,7 +419,7 @@ function startCard() {
     tooMany = false;
   for (const c of chosen) {
     if (y >= 54) tooMany = true;
-    y += c === "n" ? 18 : 12;
+    y += c === "n" || c === "c" ? 18 : 12;
   }
   return el(
     "div",

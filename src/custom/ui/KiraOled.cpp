@@ -9,6 +9,7 @@
 #include "RadioInterface.h"
 #include "RadioLibInterface.h"
 #include "airtime.h"
+#include "gps/RTC.h"
 #include "concurrency/OSThread.h"
 #include "configuration.h"
 #include "custom/core/KiraMessages.h"
@@ -21,6 +22,9 @@
 #include "modules/NodeInfoModule.h"
 #include <Arduino.h>
 #include <Preferences.h>
+#if HAS_WIFI
+#include <WiFi.h>
+#endif
 #include <SSD1306Wire.h>
 #include <functional>
 #include <string.h>
@@ -35,16 +39,18 @@ namespace ThinkKira
 static constexpr int MAX_REPLIES = 10;
 static constexpr int MAX_REPLY_LEN = 24;
 struct Design {
-    char order[5];  // Ziffern 0–3 (0 Start, 1 Nachrichten, 2 Knoten, 3 Status)
-    char pages[5];  // eingeschaltete Seiten (Status immer an)
-    char start[9];  // n Name, k Knoten, m Nachrichten, l letzte Nachricht, s Signal, b Akku, u Laufzeit, h Hinweis
-    char bar[6];    // p Akku-%, i Akku-Symbol, k Knoten, m Nachrichten
+    char order[6];  // Ziffern 0–4 (0 Start, 1 Nachrichten, 2 Knoten, 3 Status, 4 Einstellungen)
+    char pages[6];  // eingeschaltete Seiten (Status immer an)
+    // Start: n Name, k Knoten, m Nachrichten, l letzte Nachricht, s Signal, b Akku, u Laufzeit, h Hinweis,
+    //        c Uhrzeit (groß), w WLAN, f Funkmodus, r Rolle (ab 0.4.0)
+    char start[13];
+    char bar[8];    // p Akku-%, i Akku-Symbol, k Knoten, m Nachrichten, c Uhrzeit, w WLAN, f Funkmodus
     char replies[MAX_REPLIES][MAX_REPLY_LEN + 1];
     uint8_t nReplies;
 };
 static Design design;
 static const char *DEFAULT_DESIGN =
-    "D|0123|0123|nkmh|pik|OK;Ja;Nein;Bin unterwegs;Komme gleich;Alles gut;Ruf mich an;Brauche Hilfe";
+    "D|01234|01234|cnkmh|ipck|OK;Ja;Nein;Bin unterwegs;Komme gleich;Alles gut;Ruf mich an;Brauche Hilfe";
 static void designChanged();
 
 static bool validSet(const char *s, const char *allowed, size_t maxLen)
@@ -82,14 +88,19 @@ static bool parseDesign(const char *line, bool persist)
         }
     }
     Design d{};
-    if (strlen(f[0]) != 4 || !validSet(f[0], "0123", 4))
+    bool old = strlen(f[0]) == 4; // Design von vor 0.4.0: Einstellungen hinten anhängen und einschalten
+    if (old ? !validSet(f[0], "0123", 4) : (strlen(f[0]) != 5 || !validSet(f[0], "01234", 5)))
         return false;
-    if (!validSet(f[1], "0123", 4))
+    if (!validSet(f[1], "01234", 5))
         return false;
-    if (!validSet(f[2], "nkmlsbuh", 8) || !validSet(f[3], "pikm", 5))
+    if (!validSet(f[2], "nkmlsbuhcwfr", 12) || !validSet(f[3], "pikmcwf", 7))
         return false;
     strcpy(d.order, f[0]);
     strcpy(d.pages, f[1]);
+    if (old) {
+        strcat(d.order, "4");
+        strcat(d.pages, "4");
+    }
     if (!strchr(d.pages, '3'))
         strcat(d.pages, "3"); // Status immer an
     strcpy(d.start, f[2]);
@@ -210,6 +221,38 @@ static const char *roleName()
     return "Handgerät";
 }
 
+static bool clockText(char *b, size_t n) // false = Uhrzeit noch unbekannt
+{
+    uint32_t t = getValidTime(RTCQualityDevice, true);
+    if (!t) {
+        snprintf(b, n, "--:--");
+        return false;
+    }
+    snprintf(b, n, "%02lu:%02lu", (unsigned long)((t / 3600) % 24), (unsigned long)((t / 60) % 60));
+    return true;
+}
+
+static bool wifiUp()
+{
+#if HAS_WIFI
+    return config.network.wifi_enabled && WiFi.status() == WL_CONNECTED;
+#else
+    return false;
+#endif
+}
+
+static void wifiText(char *b, size_t n)
+{
+    if (!config.network.wifi_enabled)
+        snprintf(b, n, "WLAN: aus");
+    else if (!config.network.wifi_ssid[0])
+        snprintf(b, n, "WLAN: kein Netz eingetragen");
+    else if (wifiUp())
+        snprintf(b, n, "WLAN: %s", config.network.wifi_ssid);
+    else
+        snprintf(b, n, "WLAN: sucht %s", config.network.wifi_ssid);
+}
+
 static bool sendPing()
 {
     return nodeInfoModule && nodeInfoModule->sendOurNodeInfo(NODENUM_BROADCAST, true, 0, true);
@@ -222,7 +265,7 @@ static bool sendText(const char *t)
 
 // ---------------------------------------------------------------- Oberfläche
 
-enum Page { P_START, P_MSGS, P_NODES, P_STATUS, P_COUNT };
+enum Page { P_START, P_MSGS, P_NODES, P_STATUS, P_SET, P_COUNT };
 static int seq[P_COUNT];
 static int nSeq = 0;
 static void buildSeq()
@@ -329,7 +372,7 @@ static void statusBar(const char *title)
         x -= 20;
     }
     int titleEnd = d.getStringWidth(title) + 4;
-    const char order[] = {'p', 'm', 'k'};
+    const char order[] = {'c', 'p', 'm', 'k', 'w', 'f'};
     for (char c : order) {
         if (!strchr(bar, c))
             continue;
@@ -340,8 +383,17 @@ static void statusBar(const char *title)
                 snprintf(b, sizeof(b), "%d%%", p);
         } else if (c == 'm') {
             snprintf(b, sizeof(b), "N%d", msgCount());
-        } else {
+        } else if (c == 'k') {
             snprintf(b, sizeof(b), "K%d", nodeCount());
+        } else if (c == 'c') {
+            if (!clockText(b, sizeof(b)))
+                continue; // ohne Uhrzeit nichts zeigen
+        } else if (c == 'w') {
+            if (!config.network.wifi_enabled)
+                continue;
+            snprintf(b, sizeof(b), wifiUp() ? "W" : "w?");
+        } else {
+            snprintf(b, sizeof(b), settings().radioMode == RADIO_KIRA ? "Kira" : "Mesh");
         }
         int w = d.getStringWidth(b);
         if (x - w < titleEnd)
@@ -409,6 +461,21 @@ static void drawStart()
         }
         case 'h':
             snprintf(l, sizeof(l), "lang = Menü, doppelt = zurück");
+            break;
+        case 'c':
+            d.setFont(ArialMT_Plain_16);
+            clockText(l, sizeof(l));
+            d.drawString(64, y, l);
+            y += 18;
+            continue;
+        case 'w':
+            wifiText(l, sizeof(l));
+            break;
+        case 'f':
+            snprintf(l, sizeof(l), "Funk: %s", radioModeName(settings().radioMode));
+            break;
+        case 'r':
+            snprintf(l, sizeof(l), "Rolle: %s", roleName());
             break;
         }
         if (l[0]) {
@@ -563,6 +630,47 @@ static void switchRadio()
     rebootAtMsec = millis() + 2500;
 }
 
+static void setRole(int which) // 0 Handgerät, 1 Repeater, 2 Gateway
+{
+    config.device.role =
+        which == 1 ? meshtastic_Config_DeviceConfig_Role_ROUTER : meshtastic_Config_DeviceConfig_Role_CLIENT;
+    config.network.wifi_enabled = which == 2;
+    nodeDB->saveToDisk(SEGMENT_CONFIG);
+    closeMenus();
+    if (which == 2 && !config.network.wifi_ssid[0])
+        message("WLAN im Konfigurator eintragen. Neustart", 4000);
+    else
+        message("Neustart …", 3000);
+    rebootAtMsec = millis() + 3000;
+}
+
+static void setScreen(uint32_t secs) // 0 = immer an
+{
+    config.display.screen_on_secs = secs ? secs : 31536000; // ein Jahr = nie aus
+    nodeDB->saveToDisk(SEGMENT_CONFIG);
+    closeMenus();
+    message("Gespeichert");
+}
+
+static void addUpdateItem(Menu &m)
+{
+    const UpdateInfo &u = updateInfo();
+    if (u.state == UpdState::AVAILABLE) {
+        m.items.push_back({"Update auf v" + u.latest, []() {
+                               closeMenus();
+                               std::string err;
+                               if (!updateInstall(err))
+                                   message(err.c_str(), 2500);
+                           }});
+    } else {
+        m.items.push_back({"Update suchen", []() {
+                               closeMenus();
+                               message(updateCheckNow() ? "Suche Update …" : "WLAN nicht verbunden", 2000);
+                               checkingSince = millis();
+                           }});
+    }
+}
+
 static void openPageMenu()
 {
     Menu m;
@@ -601,21 +709,43 @@ static void openPageMenu()
                                closeMenus();
                                message(kiraModule && kiraModule->sendPing() ? "Test gesendet" : "Geht gerade nicht");
                            }});
-        const UpdateInfo &u = updateInfo();
-        if (u.state == UpdState::AVAILABLE) {
-            m.items.push_back({"Update auf v" + u.latest, []() {
-                                   closeMenus();
-                                   std::string err;
-                                   if (!updateInstall(err))
-                                       message(err.c_str(), 2500);
-                               }});
-        } else {
-            m.items.push_back({"Update suchen", []() {
-                                   closeMenus();
-                                   message(updateCheckNow() ? "Suche Update …" : "WLAN nicht verbunden", 2000);
-                                   checkingSince = millis();
-                               }});
-        }
+        addUpdateItem(m);
+        m.items.push_back({"Neustart", []() {
+                               closeMenus();
+                               message("Neustart …", 3000);
+                               rebootAtMsec = millis() + 1500;
+                           }});
+    } else if (page == P_SET) {
+        m.title = "Einstellungen";
+        m.items.push_back({settings().radioMode == RADIO_KIRA ? "Funk: zu Meshtastic" : "Funk: zu Kira-Funk",
+                           []() { switchRadio(); }});
+        m.items.push_back({"Rolle wählen", []() {
+                               Menu r;
+                               r.title = "Rolle";
+                               const char *now = roleName();
+                               const char *names[] = {"Handgerät", "Repeater", "Gateway"};
+                               for (int i = 0; i < 3; i++) {
+                                   std::string l = std::string(strcmp(now, names[i]) ? "" : "* ") + names[i];
+                                   if (i == 1)
+                                       l += " / Basis";
+                                   if (i == 2)
+                                       l += " (WLAN)";
+                                   r.items.push_back({l, [i]() { setRole(i); }});
+                               }
+                               pushMenu(r);
+                           }});
+        m.items.push_back({"Bildschirm aus nach", []() {
+                               Menu b;
+                               b.title = "Bildschirm aus";
+                               const uint32_t secs[] = {15, 30, 60, 300, 0};
+                               const char *names[] = {"15 s", "30 s", "1 min", "5 min", "nie"};
+                               for (int i = 0; i < 5; i++) {
+                                   uint32_t v = secs[i];
+                                   b.items.push_back({names[i], [v]() { setScreen(v); }});
+                               }
+                               pushMenu(b);
+                           }});
+        addUpdateItem(m);
         m.items.push_back({"Neustart", []() {
                                closeMenus();
                                message("Neustart …", 3000);
@@ -636,6 +766,28 @@ static void openPageMenu()
                            }});
     }
     pushMenu(m);
+}
+
+static void drawSettings()
+{
+    SSD1306Wire &d = *display;
+    statusBar("Einstellungen");
+    d.setTextAlignment(TEXT_ALIGN_LEFT);
+    char l[64];
+    snprintf(l, sizeof(l), "Funk: %s", radioModeName(settings().radioMode));
+    d.drawString(0, 13, l);
+    snprintf(l, sizeof(l), "Rolle: %s", roleName());
+    d.drawString(0, 24, l);
+    wifiText(l, sizeof(l));
+    d.drawString(0, 35, l);
+    uint32_t off = screenOffMs();
+    if (!off)
+        snprintf(l, sizeof(l), "Bildschirm: immer an");
+    else if (off < 60000)
+        snprintf(l, sizeof(l), "Bildschirm aus nach %lu s", (unsigned long)(off / 1000));
+    else
+        snprintf(l, sizeof(l), "Bildschirm aus nach %lu min", (unsigned long)(off / 60000));
+    d.drawString(0, 46, l);
 }
 
 static void draw()
@@ -671,6 +823,9 @@ static void draw()
             break;
         case P_STATUS:
             drawStatus();
+            break;
+        case P_SET:
+            drawSettings();
             break;
         }
     }
