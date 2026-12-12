@@ -16,6 +16,7 @@
 #include "KiraLang.h"
 #include "KiraLive.h"
 #include "KiraWifi.h"
+#include "KiraUpdate.h"
 #ifdef THINKKIRA_SX
 #include "custom/ui/KiraOled.h"
 #endif
@@ -115,6 +116,8 @@ void KiraModule::handleLocal(char *cmd)
 #endif
     else if (!strcmp(cmd, "hb")) // Lebenszeichen für die Webseite (erkennt so einen Neustart des Geräts)
         replyNow("hb");
+    else if (!strcmp(cmd, "upd") || !strncmp(cmd, "upd|", 4)) // Fern-Update per WLAN (z. B. Jarvis)
+        updCommand(cmd);
     else if (!strcmp(cmd, "info"))
         sendInfo();
     else if (!strcmp(cmd, "stats"))
@@ -397,6 +400,102 @@ class KiraOutbox : public concurrency::OSThread
     }
 };
 static KiraOutbox *outbox = nullptr;
+
+// ---------- Fern-Update per WLAN (z. B. von Jarvis) ----------
+// "upd" -> Zustand, "upd|check" -> Update suchen, "upd|go" -> suchen und, wenn neuer, installieren.
+// Antwort: "u|<idle|checking|none|available|error|start|err>|<installiert>|<neueste>|<Fehler>"
+class KiraUpdWatch : public concurrency::OSThread
+{
+  public:
+    KiraUpdWatch() : OSThread("KiraUpdWatch") {}
+
+  protected:
+    int32_t runOnce() override { return kiraModule ? kiraModule->updTick() : INT32_MAX; }
+};
+static KiraUpdWatch *updWatch = nullptr;
+
+static const char *updStateName(UpdState s)
+{
+    switch (s) {
+    case UpdState::CHECKING:
+        return "checking";
+    case UpdState::NONE:
+        return "none";
+    case UpdState::AVAILABLE:
+        return "available";
+    case UpdState::ERROR:
+        return "error";
+    default:
+        return "idle";
+    }
+}
+
+void KiraModule::updReply(const char *state, const char *err)
+{
+    char out[200];
+    snprintf(out, sizeof(out), "u|%s|%s|%s|%s", state, THINKKIRA_VERSION, updateInfo().latest.c_str(), err ? err : "");
+    reply(out);
+}
+
+void KiraModule::updStart()
+{
+    std::string err;
+    updWant = 0;
+    if (!updateInstall(err)) {
+        updReply("err", err.c_str());
+        return;
+    }
+    updReply("start", "");
+#if !defined(THINKKIRA_SX)
+    rebootAtMsec = millis() + 4000; // Updater startet nach dem Neustart; Zeit, damit die Antwort noch rausgeht
+#endif
+}
+
+void KiraModule::updCommand(const char *cmd)
+{
+    const char *arg = cmd[3] == '|' ? cmd + 4 : "";
+    const UpdateInfo &u = updateInfo();
+    bool go = !strcmp(arg, "go");
+    if (!*arg) {
+        updReply(updStateName(u.state), u.state == UpdState::ERROR ? u.error.c_str() : "");
+        return;
+    }
+    if (strcmp(arg, "check") != 0 && !go) {
+        updReply("err", "upd, upd|check oder upd|go");
+        return;
+    }
+    if (go && u.state == UpdState::AVAILABLE) {
+        updStart();
+        return;
+    }
+    if (!updateCheckNow()) {
+        updReply("err", "WLAN nicht verbunden");
+        return;
+    }
+    updWant = go ? 2 : 1;
+    updSince = millis();
+    updReply("checking", "");
+    if (!updWatch)
+        updWatch = new KiraUpdWatch();
+    updWatch->setIntervalFromNow(1000);
+}
+
+int32_t KiraModule::updTick()
+{
+    if (!updWant)
+        return INT32_MAX;
+    const UpdateInfo &u = updateInfo();
+    if (u.state == UpdState::CHECKING && millis() - updSince < 60000)
+        return 1000;
+    if (updWant == 2 && u.state == UpdState::AVAILABLE) {
+        updStart();
+        return INT32_MAX;
+    }
+    updWant = 0;
+    updReply(u.state == UpdState::CHECKING ? "error" : updStateName(u.state),
+             u.state == UpdState::ERROR ? u.error.c_str() : u.state == UpdState::CHECKING ? "Zeitüberschreitung" : "");
+    return INT32_MAX;
+}
 
 void KiraModule::reply(const char *text)
 {

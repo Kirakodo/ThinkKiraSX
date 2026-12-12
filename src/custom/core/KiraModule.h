@@ -3,6 +3,7 @@
 // Vom angeschlossenen Client (Konfigurator über USB/Bluetooth):
 //   "wifiscan"          -> je Netz "w|<rssi>|<offen 0/1>|<ssid>", danach "w|end|<anzahl>"
 //   "get"               -> "m|<meshtastic|kira>|<version>"
+//   "upd" / "upd|check" / "upd|go" -> "u|<zustand>|<installiert>|<neueste>|<fehler>" (Fern-Update per WLAN, "go" installiert)
 //   "info"              -> "i|version|gps v1/v2|flashKB|flashBuildKB|appKB|appSlotKB|fsUsedKB|psramEfuseMB|psramKB|heapKB|akku%|mV|usb"
 //                          und "f|fsTotalKB"
 //   "mode|<meshtastic|kira>" -> "m|…", danach Neustart (nur bei Änderung)
@@ -31,6 +32,7 @@ class KiraModule : public SinglePortModule
     bool sendRaw(const char *text);  // direkt in die Warteschlange zum Handy (nur KiraOutbox/replyNow)
     // Diagnose (im Konfigurator-Fehlerprotokoll): Befehle empfangen, Antworten verzögert/verloren
     uint32_t statCmds = 0, statDeferred = 0, statDropped = 0;
+    int32_t updTick(); // Fern-Update: Ergebnis der Suche abwarten (KiraUpdWatch)
 
   protected:
     ProcessMessage handleReceived(const meshtastic_MeshPacket &mp) override;
@@ -46,6 +48,11 @@ class KiraModule : public SinglePortModule
     void sendSos();
     void sendSaver();
     void sendInfo();
+    void updCommand(const char *cmd);
+    void updReply(const char *state, const char *err);
+    void updStart();
+    uint8_t updWant = 0; // 1 = Ergebnis melden, 2 = danach installieren
+    uint32_t updSince = 0;
     uint32_t lastPongMs = 0;
     bool pingFromClient = false;
 };
