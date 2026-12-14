@@ -29,6 +29,7 @@
 #include <Preferences.h>
 #if HAS_WIFI
 #include <WiFi.h>
+#include <esp_wifi.h>
 #endif
 #include <SSD1306Wire.h>
 #include <functional>
@@ -740,6 +741,175 @@ static void drawSos()
     }
 }
 
+// ---------------------------------------------------------------- WLAN-Signal (Platz für das Gerät suchen)
+// Zeigt laufend die Signalstärke: zum Router (Normal, Gateway, Expander) oder zu den eigenen Geräten (Access Point).
+static bool sigOn = false;
+static constexpr int SIG_HIST = 60; // 30 s Verlauf, alle 0,5 s ein Wert
+static int8_t sigHist[SIG_HIST];
+static int sigN = 0, sigBest = -127;
+static uint32_t sigLastSample = 0;
+
+static bool sigToRouter() // false = Access Point: Signal der verbundenen Geräte
+{
+    return settings().apMode != AP_ONLY;
+}
+
+static int sigClients(int *weakest) // Access Point: Anzahl Geräte und schwächstes Signal
+{
+    *weakest = 0;
+#if HAS_WIFI
+    wifi_sta_list_t l;
+    if (esp_wifi_ap_get_sta_list(&l) != ESP_OK)
+        return 0;
+    int w = 0;
+    for (int i = 0; i < l.num; i++)
+        if (!w || l.sta[i].rssi < w)
+            w = l.sta[i].rssi;
+    *weakest = w;
+    return l.num;
+#else
+    return 0;
+#endif
+}
+
+static int sigNow() // 0 = kein Wert
+{
+#if HAS_WIFI
+    if (sigToRouter())
+        return WiFi.status() == WL_CONNECTED ? WiFi.RSSI() : 0;
+    int w;
+    return sigClients(&w) ? w : 0;
+#else
+    return 0;
+#endif
+}
+
+static int sigAvg(int from, int count) // Mittel über count Werte, from = 0 ist der neueste
+{
+    int s = 0, k = 0;
+    for (int i = from; i < from + count && i < sigN; i++, k++)
+        s += sigHist[i];
+    return k ? s / k : 0;
+}
+
+static void openSignal()
+{
+    closeMenus();
+    sigOn = true;
+    sigN = 0;
+    sigBest = -127;
+    sigLastSample = 0;
+    lastDraw = 0;
+}
+
+static void sigSample()
+{
+    if (millis() - sigLastSample < 500)
+        return;
+    sigLastSample = millis();
+    int r = sigNow();
+    if (!r) {
+        sigN = 0; // Verbindung weg: Verlauf neu
+        return;
+    }
+    memmove(sigHist + 1, sigHist, (SIG_HIST - 1) * sizeof(sigHist[0]));
+    sigHist[0] = (int8_t)r;
+    if (sigN < SIG_HIST)
+        sigN++;
+    if (r > sigBest)
+        sigBest = r;
+}
+
+// Bewertung und Tipp für den Platz. Expander: am besten auf halbem Weg, also mittleres Signal zum Router.
+static const char *sigHint(int r)
+{
+    if (!sigToRouter()) {
+        if (r >= -60)
+            return "Sehr gut";
+        if (r >= -70)
+            return "Gut";
+        if (r >= -78)
+            return "Mittel: Gerät näher ran";
+        return "Schwach: Gerät näher ran";
+    }
+    if (settings().apMode == AP_EXPANDER) {
+        if (r >= -55)
+            return "Stark: ruhig weiter weg";
+        if (r >= -70)
+            return "Ideal für den Expander";
+        if (r >= -78)
+            return "Etwas näher zum Router";
+        return "Zu weit: näher zum Router";
+    }
+    if (r >= -55)
+        return "Sehr gut";
+    if (r >= -67)
+        return "Gut: Platz passt";
+    if (r >= -75)
+        return "Mittel: näher zum Router";
+    return "Schwach: näher zum Router";
+}
+
+static int sigBars(int r) // 0–4 Balken
+{
+    return r >= -55 ? 4 : r >= -67 ? 3 : r >= -75 ? 2 : r >= -85 ? 1 : 0;
+}
+
+static void drawSignal()
+{
+    SSD1306Wire &d = *display;
+    char l[64];
+    d.setFont(ArialMT_Plain_10);
+    d.setTextAlignment(TEXT_ALIGN_LEFT);
+    d.drawString(0, 0, tr("WLAN-Signal").c_str());
+    d.setTextAlignment(TEXT_ALIGN_RIGHT);
+    d.drawString(128, 0, tr(settings().apMode == AP_ONLY ? "Access Point" : settings().apMode == AP_EXPANDER ? "Expander" : "Normal").c_str());
+    d.drawHorizontalLine(0, 12, 128);
+    d.setTextAlignment(TEXT_ALIGN_LEFT);
+    int clients = 0, weakest = 0;
+    if (sigToRouter()) {
+        if (!config.network.wifi_ssid[0])
+            snprintf(l, sizeof(l), "%s", tr("Kein WLAN eingetragen").c_str());
+        else
+            snprintf(l, sizeof(l), tr("Router: %s").c_str(), config.network.wifi_ssid);
+    } else {
+        clients = sigClients(&weakest);
+        if (clients == 1)
+            snprintf(l, sizeof(l), "%s", tr("1 Gerät verbunden").c_str());
+        else
+            snprintf(l, sizeof(l), tr("%d Geräte, schwächstes:").c_str(), clients);
+    }
+    d.drawString(0, 13, l);
+    if (!sigN) {
+        d.setTextAlignment(TEXT_ALIGN_CENTER);
+        d.drawString(64, 30, tr(sigToRouter() ? "Nicht verbunden" : "Kein Gerät verbunden").c_str());
+        d.drawString(64, 50, tr("Taste = zurück").c_str());
+        return;
+    }
+    int r = sigAvg(0, 3); // geglättet über 1,5 s
+    d.setFont(ArialMT_Plain_16);
+    snprintf(l, sizeof(l), "%d dBm", r);
+    d.drawString(0, 24, l);
+    int bars = sigBars(r);
+    for (int i = 0; i < 4; i++) { // Balken rechts
+        int h = 4 + i * 4, x = 104 + i * 6;
+        if (i < bars)
+            d.fillRect(x, 40 - h, 4, h);
+        else
+            d.drawRect(x, 40 - h, 4, h);
+    }
+    d.setFont(ArialMT_Plain_10);
+    d.drawString(0, 41, tr(sigHint(r)).c_str());
+    // Trend gegenüber vor 3 s und Bestwert: beim Herumtragen sieht man, wo es besser wird
+    const char *trend = "";
+    if (sigN >= 9) {
+        int diff = r - sigAvg(6, 3);
+        trend = diff >= 3 ? "besser" : diff <= -3 ? "schlechter" : "gleich";
+    }
+    snprintf(l, sizeof(l), tr("Bestwert %d  %s").c_str(), sigBest, tr(trend).c_str());
+    d.drawString(0, 52, l);
+}
+
 // Text in Zeilen umbrechen, die aufs Display passen (für „Lesen“)
 static std::vector<std::string> wrapText(const char *t, int maxW = 122)
 {
@@ -951,6 +1121,8 @@ static void openPageMenu()
                                }
                                pushMenu(r);
                            }});
+        if (settings().apMode != AP_OFF || config.network.wifi_enabled)
+            m.items.push_back({"WLAN-Signal", []() { openSignal(); }});
         m.items.push_back({"WLAN-Modus", []() {
                                Menu w;
                                w.title = "WLAN-Modus";
@@ -968,6 +1140,7 @@ static void openPageMenu()
                                                           rebootAtMsec = millis() + 3000;
                                                       }});
                                }
+                               w.items.push_back({"Signal anzeigen", []() { openSignal(); }});
                                w.items.push_back({"Zugang anzeigen", []() {
                                                       closeMenus();
                                                       static char b[120];
@@ -1089,6 +1262,8 @@ static void draw()
         d.drawStringMaxWidth(64, 18, 124, toast);
     } else if (sos != SOS_OFF) {
         drawSos();
+    } else if (sigOn) {
+        drawSignal();
     } else if (!menus.empty()) {
         drawMenu();
     } else {
@@ -1117,6 +1292,11 @@ static void shortPress()
 {
     bool wasOff = !screenOn || saverOn;
     wake();
+    if (sigOn && sos == SOS_OFF) { // jede Taste beendet die Signalanzeige
+        sigOn = false;
+        lastDraw = 0;
+        return;
+    }
     if (sos == SOS_COUNT) { // jede Taste bricht den Countdown ab
         sos = SOS_OFF;
         message("SOS abgebrochen", 2000);
@@ -1145,6 +1325,11 @@ static void doublePress()
 {
     bool wasOff = !screenOn || saverOn;
     wake();
+    if (sigOn && sos == SOS_OFF) { // jede Taste beendet die Signalanzeige
+        sigOn = false;
+        lastDraw = 0;
+        return;
+    }
     if (sos == SOS_COUNT) { // jede Taste bricht den Countdown ab
         sos = SOS_OFF;
         message("SOS abgebrochen", 2000);
@@ -1170,6 +1355,11 @@ static void longPress()
 {
     bool wasOff = !screenOn || saverOn;
     wake();
+    if (sigOn && sos == SOS_OFF) { // jede Taste beendet die Signalanzeige
+        sigOn = false;
+        lastDraw = 0;
+        return;
+    }
     if (sos == SOS_COUNT) { // jede Taste bricht den Countdown ab
         sos = SOS_OFF;
         message("SOS abgebrochen", 2000);
@@ -1331,6 +1521,10 @@ class OledThread : public concurrency::OSThread
             }
         } else if (bat > 20 || usb) {
             lastLowLevel = 101;
+        }
+        if (sigOn) { // Signalanzeige: Bildschirm bleibt an, zweimal pro Sekunde messen
+            wake();
+            sigSample();
         }
         if (kiraMessages && screenOn && page == P_MSGS && menus.empty())
             kiraMessages->markRead(); // gesehen
