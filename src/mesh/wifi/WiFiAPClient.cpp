@@ -1,3 +1,4 @@
+#include "custom/features.h"
 #include "UptimeClock.h"
 #include "configuration.h"
 #if HAS_WIFI
@@ -95,6 +96,8 @@ static int32_t ethNetworkConnectedPoll()
                 MDNS.addServiceTxt("meshtastic", "tcp", "shortname", String(owner.short_name));
                 MDNS.addServiceTxt("meshtastic", "tcp", "id", String(nodeDB->getNodeId().c_str()));
                 MDNS.addServiceTxt("meshtastic", "tcp", "pio_env", optstr(APP_ENV));
+                MDNS.addServiceTxt("meshtastic", "tcp", "thinkkira", THINKKIRA_VERSION);
+                MDNS.addServiceTxt("meshtastic", "tcp", "tk_model", THINKKIRA_MODEL);
             }
         }
         if (ip != 0)
@@ -201,6 +204,8 @@ static void onNetworkConnected()
             MDNS.addServiceTxt("meshtastic", "tcp", "shortname", String(owner.short_name));
             MDNS.addServiceTxt("meshtastic", "tcp", "id", String(nodeDB->getNodeId().c_str()));
             MDNS.addServiceTxt("meshtastic", "tcp", "pio_env", optstr(APP_ENV));
+            MDNS.addServiceTxt("meshtastic", "tcp", "thinkkira", THINKKIRA_VERSION); // Jarvis erkennt ThinkKira
+            MDNS.addServiceTxt("meshtastic", "tcp", "tk_model", THINKKIRA_MODEL);
             // ESP32 prints obtained IP address in WiFiEvent
 #elif defined(ARCH_RP2040)
             MDNS.addServiceTxt("meshtastic", "shortname", owner.short_name);

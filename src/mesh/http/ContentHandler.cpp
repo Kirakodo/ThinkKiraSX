@@ -1,4 +1,5 @@
 #if !MESHTASTIC_EXCLUDE_WEBSERVER
+#include "custom/features.h"
 #include "NodeDB.h"
 #include "PowerFSM.h"
 #include "RadioLibInterface.h"
@@ -763,6 +764,17 @@ void handleReport(HTTPRequest *req, HTTPResponse *res)
     out += jsonNum(RadioLibInterface::instance->getFreq());
     out += ",\"lora_channel\":";
     out += jsonNum((int)RadioLibInterface::instance->getChannelNum() + 1);
+    out += "}";
+
+    // thinkkira: Kennung für Jarvis (sonst sieht das Gerät aus wie ein normales Meshtastic)
+    out += ",\"thinkkira\":{\"kurz\":";
+    out += jsonEscape(owner.short_name);
+    out += ",\"modell\":";
+    out += jsonEscape(THINKKIRA_MODEL);
+    out += ",\"name\":";
+    out += jsonEscape(owner.long_name);
+    out += ",\"version\":";
+    out += jsonEscape(THINKKIRA_VERSION);
     out += "}";
 
     // wifi

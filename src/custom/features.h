@@ -4,6 +4,8 @@
 #pragma once
 
 #define THINKKIRA_VERSION "0.8.0"
+// Modell-Kennung für Jarvis (mDNS-TXT "thinkkira", /json/report "thinkkira")
+#define THINKKIRA_MODEL "sx"
 // 1 = diese Version muss per Loader mit „Gerät vorher komplett löschen“ installiert werden (Loader hakt es dann an)
 #define THINKKIRA_ERASE_REQUIRED 0
 
