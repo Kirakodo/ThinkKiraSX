@@ -7,12 +7,19 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Neuer Push auf denselben PR bricht den alten Bau ab (main baut immer ganz durch).
+concurrency:
+  group: thinkkira-build-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
   PIO_ENV: thinkkira_sx
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      PLATFORMIO_BUILD_CACHE_DIR: /home/runner/.pio-build-cache
     steps:
       - uses: actions/checkout@v4
         with:
@@ -24,6 +31,13 @@ jobs:
         with:
           path: ~/.platformio/.cache
           key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini', 'variants/esp32/esp32-common.ini', 'variants/esp32s3/esp32s3.ini', 'variants/esp32s3/ThinkKira-SX/platformio.ini') }}
+      # Bau-Zwischenspeicher (18.12.2026): fertig übersetzte Dateien werden wiederverwendet,
+      # nur Geändertes wird neu übersetzt (vorher jedes Mal alles, ~10 Min.).
+      - uses: actions/cache@v4
+        with:
+          path: ~/.pio-build-cache
+          key: pio-build-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: pio-build-${{ runner.os }}-
       - name: PlatformIO installieren
         run: |
           pip install -r .github/actions/setup-base/requirements.txt
