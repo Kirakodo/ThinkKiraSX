@@ -45,6 +45,13 @@ jobs:
           ~/.platformio/penv/bin/pip install "pioarduino==6.2.0"
       - name: Firmware bauen
         run: pio run -e "$PIO_ENV"
+      - name: Echte Version in der Firmware (nicht der Platzhalter aus dem Zwischenspeicher)
+        run: |
+          ELF=".pio/build/$PIO_ENV/firmware.elf"
+          SHA=$(git rev-parse --short=7 HEAD)
+          strings "$ELF" | grep -q "$SHA" || { echo "::error::Commit $SHA fehlt in der Firmware"; exit 1; }
+          if strings "$ELF" | grep -q "0.0.0.cache"; then echo "::error::Platzhalter-Version in der Firmware"; exit 1; fi
+          echo "Version mit $SHA in der Firmware, kein Platzhalter."
       - uses: actions/setup-node@v4
         if: hashFiles('web/config/package.json') != ''
         with:
