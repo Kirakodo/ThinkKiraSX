@@ -427,41 +427,20 @@ for flag in flags:
 
 # ThinkKira (CI-Tempo): Version, Commit und Datum ändern sich bei jedem Bau. Stünden sie in den Flags
 # aller Dateien, wäre jede Datei "neu" und der Bau-Zwischenspeicher (PLATFORMIO_BUILD_CACHE_DIR) nutzlos.
-# Darum: alle Dateien bekommen feste Platzhalter, nur Dateien, die diese Namen selbst benutzen,
-# bekommen die echten Werte (per Build-Middleware). Header nutzen sie nur zum Prüfen (configuration.h, RTC.h).
-VERSION_NAMES = ("APP_VERSION", "APP_ENV", "APP_REPO", "BUILD_EPOCH")
-version_placeholders = [
+# Darum: alle Dateien bekommen feste Platzhalter ($THINKKIRA_VER), nur Dateien, die diese Namen selbst
+# benutzen, bekommen die echten Werte ($THINKKIRA_VER_REAL, umgeschaltet in bin/platformio-pre.py).
+projenv["THINKKIRA_VER_REAL"] = version_flags
+projenv["THINKKIRA_VER"] = [
         "-DAPP_VERSION=0.0.0.cache",
         "-DAPP_VERSION_SHORT=0.0.0",
         "-DAPP_ENV=cache",
         "-DAPP_REPO=cache",
         "-DBUILD_EPOCH=0",
     ]
-_version_users = {}
-
-
-def _uses_version(path):
-    if path not in _version_users:
-        try:
-            with open(path, encoding="utf-8", errors="ignore") as f:
-                text = f.read()
-            _version_users[path] = any(n in text for n in VERSION_NAMES)
-        except OSError:
-            _version_users[path] = True  # im Zweifel echte Werte
-    return _version_users[path]
-
-
-def _real_version_flags(env, node):
-    if not _uses_version(node.srcnode().get_abspath()):
-        return node
-    ccflags = [f for f in env["CCFLAGS"] if f not in version_placeholders] + version_flags
-    return env.Object(node, CCFLAGS=ccflags)
-
 
 projenv.Append(
-    CCFLAGS=version_placeholders + pref_flags,
+    CCFLAGS=["$THINKKIRA_VER"] + pref_flags,
 )
-projenv.AddBuildMiddleware(_real_version_flags)
 
 for lb in env.GetLibBuilders():
     if lb.name == "meshtastic-device-ui":
