@@ -4,6 +4,7 @@
 //   "wifiscan"          -> je Netz "w|<rssi>|<offen 0/1>|<ssid>", danach "w|end|<anzahl>"
 //   "get"               -> "m|<meshtastic|kira>|<version>"
 //   "upd" / "upd|check" / "upd|go" -> "u|<zustand>|<installiert>|<neueste>|<fehler>" (Fern-Update per WLAN, "go" installiert)
+//   "upd|lan|http://<IP im Heimnetz>:<Port>/….bin" -> Update aus dem Heimnetz (ThinkKira-Programm, ohne Internet)
 //   "info"              -> "i|version|gps v1/v2|flashKB|flashBuildKB|appKB|appSlotKB|fsUsedKB|psramEfuseMB|psramKB|heapKB|akku%|mV|usb"
 //                          und "f|fsTotalKB"
 //   "mode|<meshtastic|kira>" -> "m|…", danach Neustart (nur bei Änderung)
@@ -50,7 +51,7 @@ class KiraModule : public SinglePortModule
     void sendInfo();
     void updCommand(const char *cmd);
     void updReply(const char *state, const char *err);
-    void updStart();
+    void updStart(const char *url = nullptr);
     uint8_t updWant = 0; // 1 = Ergebnis melden, 2 = danach installieren
     uint32_t updSince = 0;
     uint32_t lastPongMs = 0;

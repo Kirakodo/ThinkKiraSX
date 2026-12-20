@@ -20,7 +20,8 @@ const UpdateInfo &updateInfo();
 bool versionNewer(const std::string &a, const std::string &b); // a neuer als b?
 bool updateCheckNow();                     // im Hintergrund prüfen; false ohne WLAN
 void updateAutoCheck();                    // regelmäßig aufrufen: prüft 10 s nach der ersten WLAN-Verbindung und dann alle 12 h
-bool updateInstall(std::string &error);    // startet den Updater (Neustart); false bei Fehler
+bool updateInstall(std::string &error, const char *url = nullptr); // startet das Update; url: aus dem Heimnetz (updateLanUrlOk)
+bool updateLanUrlOk(const char *url);   // http://<private IPv4>[:Port]/….bin
 bool updateStarting();                     // Updater ist gewählt, gleich folgt der Neustart (für die Neustart-Anzeige)
 std::string updateLastResult();
 #ifdef THINKKIRA_SX

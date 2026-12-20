@@ -56,6 +56,29 @@ bool versionNewer(const std::string &a, const std::string &b)
     return false;
 }
 
+// Update aus dem Heimnetz (ThinkKira-Programm am PC/Handy stellt die Datei bereit, Gerät braucht kein Internet):
+// nur http://<private IPv4-Adresse>[:Port]/….bin
+bool updateLanUrlOk(const char *url)
+{
+    if (!url || strncmp(url, "http://", 7) != 0 || strlen(url) >= 190)
+        return false;
+    unsigned a = 0, b = 0, c = 0, d = 0;
+    int n = 0;
+    if (sscanf(url + 7, "%3u.%3u.%3u.%3u%n", &a, &b, &c, &d, &n) != 4 || a > 255 || b > 255 || c > 255 || d > 255)
+        return false;
+    const char *p = url + 7 + n;
+    if (*p == ':') {
+        char *e = nullptr;
+        unsigned long port = strtoul(p + 1, &e, 10);
+        if (!e || e == p + 1 || port == 0 || port > 65535)
+            return false;
+        p = e;
+    }
+    size_t len = strlen(url);
+    bool priv = a == 10 || (a == 172 && b >= 16 && b <= 31) || (a == 192 && b == 168);
+    return priv && *p == '/' && len > 4 && !strcmp(url + len - 4, ".bin") && !strpbrk(url, " \"'<>");
+}
+
 #if HAS_WIFI
 // Liest „Location: …/releases/tag/v0.5.0“ aus der Weiterleitung. Nur die Versionsnummer wird gelesen; die
 // Firmware selbst lädt der Updater mit Zertifikatsprüfung.
@@ -162,16 +185,22 @@ void updateAutoCheck()
 #if defined(THINKKIRA_SX) && HAS_WIFI
 // SX (16 MB, zwei App-Partitionen): die Firmware lädt das Update selbst in die freie Partition und startet neu.
 // Die Prüfsumme im Abbild prüft esp_ota beim Abschluss; bei Fehler läuft die alte Version weiter.
+static char installUrl[200];
 static void installTask(void *)
 {
-    WiFiClientSecure c;
-    c.setInsecure();
-    c.setTimeout(20);
+    // Heimnetz (http, vom ThinkKira-Programm) ohne Verschlüsselung, GitHub mit
+    bool lan = strncmp(installUrl, "http://", 7) == 0;
+    WiFiClientSecure sicher;
+    WiFiClient einfach;
+    sicher.setInsecure();
+    sicher.setTimeout(20);
+    einfach.setTimeout(20);
+    WiFiClient &c = lan ? einfach : static_cast<WiFiClient &>(sicher);
     httpUpdate.setFollowRedirects(HTTPC_FORCE_FOLLOW_REDIRECTS);
     httpUpdate.rebootOnUpdate(false);
     httpUpdate.onProgress([](int cur, int total) { progress = total > 0 ? (int)((int64_t)cur * 100 / total) : 0; });
     progress = 0;
-    t_httpUpdate_return r = httpUpdate.update(c, BIN_URL);
+    t_httpUpdate_return r = httpUpdate.update(c, installUrl);
     if (r == HTTP_UPDATE_OK) {
         LOG_INFO("[Kira] Update geladen, Neustart");
         progress = 100;
@@ -193,7 +222,7 @@ int updateProgress()
 }
 #endif
 
-bool updateInstall(std::string &error)
+bool updateInstall(std::string &error, const char *url)
 {
 #if defined(THINKKIRA_SX) && HAS_WIFI
     if (!config.network.wifi_enabled || WiFi.status() != WL_CONNECTED) {
@@ -209,6 +238,8 @@ bool updateInstall(std::string &error)
         error = "Akku unter 30 %";
         return false;
     }
+    strncpy(installUrl, url ? url : BIN_URL, sizeof(installUrl) - 1);
+    installUrl[sizeof(installUrl) - 1] = 0;
     busy = true;
     starting = true;
     progress = 0;
@@ -241,6 +272,10 @@ bool updateInstall(std::string &error)
         error = "Updater fehlt: einmal über den Loader installieren";
         return false;
     }
+    if (url && strncmp(d.version, "tk-updater-", 11) != 0) {
+        error = "Updater zu alt für Update ohne Internet: einmal über den Loader installieren";
+        return false;
+    }
     nvs_handle_t h;
     if (nvs_open("tkupd", NVS_READWRITE, &h) != ESP_OK) {
         error = "Speicher nicht bereit";
@@ -248,7 +283,7 @@ bool updateInstall(std::string &error)
     }
     nvs_set_str(h, "ssid", config.network.wifi_ssid);
     nvs_set_str(h, "psk", config.network.wifi_psk);
-    nvs_set_str(h, "url", BIN_URL);
+    nvs_set_str(h, "url", url ? url : BIN_URL); // url: Update aus dem Heimnetz (Updater ab tk-updater-2)
     // Gemerkte WLANs als Ersatz, falls das WLAN während des Updates wegbricht (Updater ab 0.8.22)
     nvs_set_str(h, "alt", wifiSavedBlob().c_str());
     nvs_erase_key(h, "result");

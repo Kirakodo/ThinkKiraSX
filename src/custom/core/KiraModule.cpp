@@ -402,7 +402,8 @@ class KiraOutbox : public concurrency::OSThread
 static KiraOutbox *outbox = nullptr;
 
 // ---------- Fern-Update per WLAN (z. B. von Jarvis) ----------
-// "upd" -> Zustand, "upd|check" -> Update suchen, "upd|go" -> suchen und, wenn neuer, installieren.
+// "upd" -> Zustand, "upd|check" -> Update suchen, "upd|go" -> suchen und, wenn neuer, installieren,
+// "upd|lan|<url>" -> sofort aus dem Heimnetz installieren (ThinkKira-Programm stellt die Datei bereit).
 // Antwort: "u|<idle|checking|none|available|error|start|err>|<installiert>|<neueste>|<Fehler>"
 class KiraUpdWatch : public concurrency::OSThread
 {
@@ -437,11 +438,11 @@ void KiraModule::updReply(const char *state, const char *err)
     reply(out);
 }
 
-void KiraModule::updStart()
+void KiraModule::updStart(const char *url)
 {
     std::string err;
     updWant = 0;
-    if (!updateInstall(err)) {
+    if (!updateInstall(err, url)) {
         updReply("err", err.c_str());
         return;
     }
@@ -456,6 +457,13 @@ void KiraModule::updCommand(const char *cmd)
     const char *arg = cmd[3] == '|' ? cmd + 4 : "";
     const UpdateInfo &u = updateInfo();
     bool go = !strcmp(arg, "go");
+    if (!strncmp(arg, "lan|", 4)) { // Datei kommt vom ThinkKira-Programm im selben WLAN
+        if (!updateLanUrlOk(arg + 4))
+            updReply("err", "Adresse ungültig (nur http im Heimnetz)");
+        else
+            updStart(arg + 4);
+        return;
+    }
     if (!*arg) {
         updReply(updStateName(u.state), u.state == UpdState::ERROR ? u.error.c_str() : "");
         return;
