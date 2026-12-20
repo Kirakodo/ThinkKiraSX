@@ -1574,11 +1574,25 @@ class OledThread : public concurrency::OSThread
                 screenOn = false;
             }
         }
+        // Gerät suchen (Ortung im Programm): Hinweis zeigen und LED blinken lassen wie bei SOS
+        static uint16_t findSeen = 0;
+        static uint32_t findUntil = 0;
+        if (findSeq() != findSeen) {
+            findSeen = findSeq();
+            uint32_t sek = findSeconds();
+            findUntil = sek ? millis() + sek * 1000 : 0;
+            if (sek)
+                message("Gerät wird gesucht", sek * 1000);
+            else
+                toastUntil = 0;
+        }
+        if (findUntil && (int32_t)(millis() - findUntil) >= 0)
+            findUntil = 0;
         static uint32_t lastLed = 0;
         if (millis() - lastLed >= 1000) {
             lastLed = millis();
             bool sosIn = kiraMessages && kiraMessages->sos().active && millis() - kiraMessages->sos().atMs < 30 * 60 * 1000UL;
-            ledTick(sos == SOS_ACTIVE || sosIn, false);
+            ledTick(sos == SOS_ACTIVE || sosIn || findUntil, false);
         }
         if (screenOn && millis() - lastDraw > (saverOn ? 5000u : 250u)) {
             lastDraw = millis();

@@ -4,6 +4,7 @@
 #pragma once
 
 static const char *const KIRA_EN[][2] = {
+    {"Gerät wird gesucht", "Finding this device"},
     {"Passt GPS an: Navigation/Kompass/Karte 2 s, Bedienen 2 min, Ruhe einstellbar, Akku leer 30 min", "Adapts GPS: navigation/compass/map 2 s, in use 2 min, idle adjustable, battery low 30 min"},
     {"Webhook-Adresse fehlt: im Konfigurator unter GPS → Live-Standort eintragen.", "Webhook address missing: enter it in the configurator under GPS → Live location."},
     {"OK;Ja;Nein;Bin unterwegs;Komme gleich;Alles gut;Wo bist du?;Brauche Hilfe", "OK;Yes;No;On my way;Coming soon;All good;Where are you?;Need help"},

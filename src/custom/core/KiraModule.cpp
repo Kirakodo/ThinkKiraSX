@@ -38,6 +38,16 @@
 
 namespace ThinkKira
 {
+static uint16_t findCount = 0;
+static uint32_t findSecs = 0;
+uint16_t findSeq()
+{
+    return findCount;
+}
+uint32_t findSeconds()
+{
+    return findSecs;
+}
 
 KiraModule *kiraModule = nullptr;
 
@@ -122,7 +132,16 @@ void KiraModule::handleLocal(char *cmd)
         sendInfo();
     else if (!strcmp(cmd, "stats"))
         sendStats();
-    else if (!strcmp(cmd, "ping")) {
+    else if (!strcmp(cmd, "find") || !strncmp(cmd, "find|", 5)) { // Gerät suchen: blinken + Hinweis, Antwort F|sekunden
+        int sek = cmd[4] == '|' ? atoi(cmd + 5) : 30;
+        if (sek < 0) sek = 0;
+        if (sek > 120) sek = 120;
+        findSecs = (uint32_t)sek;
+        findCount++;
+        char b[16];
+        snprintf(b, sizeof(b), "F|%d", sek);
+        reply(b);
+    } else if (!strcmp(cmd, "ping")) {
         pingFromClient = true;
         if (!sendPing())
             reply("err|Ping konnte nicht gesendet werden");
