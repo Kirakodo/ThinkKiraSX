@@ -8,6 +8,7 @@ import { MeshDevice } from "@meshtastic/core";
 import { TransportSerial } from "../m5/serial.js";
 import { kiraHost } from "../m5/devicebar.js";
 import { TransportWebBluetooth } from "@meshtastic/transport-web-bluetooth";
+import { appTeile } from "../m5/devicebar.js";
 
 const KEY = "thinkkira-sx-design";
 const PAGES = ["Start", "Nachrichten", "Knoten", "Status", "Einstellungen"];
@@ -657,7 +658,9 @@ function render() {
   root.replaceChildren(
     el("div", { class: "tk-msg alert py-2", hidden: true, role: "status", "aria-live": "polite" }),
     deviceCard(),
-    el("div", { class: "row g-3" }, el("div", { class: "col-lg-7" }, pagesCard(), startCard(), barCard(), repliesCard()), el("div", { class: "col-lg-5" }, previewCard())),
+    window.ThinkKiraHost
+      ? appTeile([pagesCard(), startCard(), barCard(), repliesCard()], previewCard())
+      : el("div", { class: "row g-3" }, el("div", { class: "col-lg-7" }, pagesCard(), startCard(), barCard(), repliesCard()), el("div", { class: "col-lg-5" }, previewCard())),
   );
   if (focus) root.querySelector(".tk-newreply")?.focus();
 }
