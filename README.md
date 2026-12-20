@@ -2,7 +2,7 @@
 
 Eigene Firmware für das **LoRa V4 Kit** (Meshnology, = Heltec WiFi LoRa 32 V4, SX1262 + ESP32-S3, OLED 128×64).
 
-> **Stand: v0.8.3 (20.12.2026).** Im ThinkKira-Programm verbinden sich Konfigurator und Designer von selbst. Funkt mit den ThinkKira-M5-Geräten (Kira-Funk) oder im Meshtastic-Netz. Eigene OLED-Oberfläche, Rollen, SOS, Update per WLAN, eigenes WLAN als Access Point oder Expander. Neu: Update ohne Internet am Gerät über das ThinkKira-Programm.
+> **Stand: v0.8.4 (20.12.2026).** Neu: „Gerät suchen“ (Hinweis + Blinken, aus dem ThinkKira-Programm), Werkzeuge im Programm im App-Stil. Im ThinkKira-Programm verbinden sich Konfigurator und Designer von selbst. Funkt mit den ThinkKira-M5-Geräten (Kira-Funk) oder im Meshtastic-Netz. Eigene OLED-Oberfläche, Rollen, SOS, Update per WLAN, eigenes WLAN als Access Point oder Expander. Neu: Update ohne Internet am Gerät über das ThinkKira-Programm.
 
 Basiert auf [ThinkKiraM5](https://github.com/Kirakodo/ThinkKiraM5) (Meshtastic-Fork), angepasst an das V4-Board. Ohne GPS.
 
