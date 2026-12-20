@@ -8,6 +8,7 @@ import { MeshDevice } from "@meshtastic/core";
 import { TransportSerial } from "../m5/serial.js";
 import { kiraHost } from "../m5/devicebar.js";
 import { TransportWebBluetooth } from "@meshtastic/transport-web-bluetooth";
+import { fuerAlleKnopf } from "../m5/fueralle.js";
 import { appTeile } from "../m5/devicebar.js";
 
 const KEY = "thinkkira-sx-design";
@@ -591,6 +592,18 @@ function deviceCard() {
           { class: "d-flex flex-wrap gap-2 align-items-center border-top mt-2 pt-2" },
           btn("Vom Gerät laden", "fa-download", "outline-primary", () => loadFromDevice(true)),
           btn("Aufs Gerät übertragen", "fa-upload", "primary", () => sendDesign()),
+          // Im ThinkKira-Programm mit mehreren Geräten: gleiches Design an alle Geräte dieses Typs
+          fuerAlleKnopf({
+            was: "Design (Farben, Leisten, Schnellantworten)",
+            gleicherTyp: true,
+            klasse: "",
+            hier: () => sendDesign(),
+            senden: (dev2, kira) => {
+              const line = toLine(d);
+              if (line.length > 215) throw new Error("Schnellantworten zu lang.");
+              return kira("kset|design=" + line);
+            },
+          }),
           btn("Gerät auf Standard", "fa-rotate-left", "outline-secondary", () => send("kset|design=" + toLine(DEFAULT)).then(() => loadFromDevice(true))),
           el(
             "div",

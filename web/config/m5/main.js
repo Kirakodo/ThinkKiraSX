@@ -13,6 +13,7 @@ import { create, toJson, fromJson, clone } from "@bufbuild/protobuf";
 import { renderMessage, el, group, fehlerText, deFehler } from "./form.js";
 import { SECTION_LABELS, humanize } from "./labels.js";
 import { deviceBar, showMsg, appSeiten } from "./devicebar.js";
+import { fuerAlleKnopf, einstellungen } from "./fueralle.js";
 
 const P = Protobuf;
 const STATUS_CONFIGURED = 7;
@@ -573,6 +574,11 @@ function ssidPicker(get, set) {
 const icon = (name) => el("i", { class: "fas " + name + " me-1" });
 const btn = (text, onclick, kind = "primary", ic) =>
   el("button", { type: "button", class: "btn btn-sm btn-" + kind + " me-2 mt-2", onclick }, ic ? icon(ic) : null, text);
+// „Für alle übernehmen“ (nur im ThinkKira-Programm mit mehreren verbundenen Geräten): fn(d) setzt die Einstellung
+const fuerAlle = (was, fn) => fuerAlleKnopf({ was, hier: () => withEdit(fn), senden: einstellungen(fn), klasse: "me-2 mt-2" });
+const configSetzen = (section) => (d) => d.setConfig(create(P.Config.ConfigSchema, { payloadVariant: { case: section, value: state.config[section] } }));
+const moduleSetzen = (section) => (d) =>
+  d.setModuleConfig(create(P.ModuleConfig.ModuleConfigSchema, { payloadVariant: { case: section, value: state.moduleConfig[section] } }));
 const grid = (...cols) => el("div", { class: "row g-3 mb-3" }, ...cols.filter(Boolean).map((c) => el("div", { class: "col-lg-6" }, c)));
 const hint = (t) => el("div", { class: "form-text mb-2" }, t);
 
@@ -737,6 +743,8 @@ function pageConfig(section) {
       section === "network" ? savedWifiBox() : null,
       renderMessage(schema, msg, section === "network" ? { custom: { wifiSsid: ssidPicker }, skip: tkHide(section) } : { skip: tkHide(section) }),
       btn("Speichern", () => saveConfig(section), "primary", "fa-save"),
+      // WLAN (Adresse, Passwort) und Sicherheit (Schlüssel) gehören zu genau einem Gerät
+      ["network", "security"].includes(section) ? null : fuerAlle(SECTION_LABELS[section] ?? section, configSetzen(section)),
     ),
   );
 }
@@ -883,7 +891,8 @@ function pageChannels() {
       ),
     );
   }
-  return grid(...boxes);
+  const alle = fuerAlle("Alle Kanäle (Namen, Schlüssel, Einstellungen)", (d) => state.channels.forEach((ch) => ch && d.setChannel(ch)));
+  return el("div", {}, alle ? el("div", { class: "mb-2" }, alle) : null, grid(...boxes));
 }
 
 function pageModules() {
@@ -904,6 +913,7 @@ function pageModules() {
         tkHidden(skip.filter((n) => f.message.fields.some((x) => x.localName === n)), TK_HIDE_WHY[f.localName]),
         renderMessage(f.message, msg, { skip }),
         btn("Speichern", () => saveModule(f.localName), "primary", "fa-save"),
+        fuerAlle(SECTION_LABELS[f.localName] ?? f.localName, moduleSetzen(f.localName)),
       ),
     );
   }
