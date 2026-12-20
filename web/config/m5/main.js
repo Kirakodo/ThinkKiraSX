@@ -12,7 +12,7 @@ import { openWlan, cleanHost, watchDevice, within } from "./live.js";
 import { create, toJson, fromJson, clone } from "@bufbuild/protobuf";
 import { renderMessage, el, group, fehlerText, deFehler } from "./form.js";
 import { SECTION_LABELS, humanize } from "./labels.js";
-import { deviceBar, showMsg } from "./devicebar.js";
+import { deviceBar, showMsg, appSeiten } from "./devicebar.js";
 
 const P = Protobuf;
 const STATUS_CONFIGURED = 7;
@@ -1458,6 +1458,13 @@ function render() {
       state.page = id;
       render();
     };
+    if (window.ThinkKiraHost) {
+      // App-Stil im ThinkKira-Programm (Kacheln am Handy, Liste am PC)
+      const a = appSeiten({ pages: PAGES, page: state.page, unread: state.unread, go, content: pageContent, rerender: render });
+      if (a.detail) kids.pop(); // Info-Zeile nur in der Übersicht
+      kids.push(a.box);
+      return void root.replaceChildren(...kids.filter(Boolean));
+    }
     const pick = el("select", { class: "form-select mb-3 d-md-none", "aria-label": "Bereich wählen", onchange: (e) => go(e.target.value) });
     for (const pg of PAGES) pick.append(el("option", { value: pg.id, selected: state.page === pg.id ? "" : null }, pg.title + (pg.id === "messages" && state.unread ? ` (${state.unread} neu)` : "")));
     const nav = el("ul", { class: "nav nav-pills flex-wrap gap-1 mb-3 d-none d-md-flex" });
