@@ -67,7 +67,9 @@ async function connect(kind, port = null) {
   try {
     setStatus("verbinde …");
     const transport =
-      kind === "serial"
+      kind === "host"
+        ? await window.ThinkKiraHost.transport() // Verbindung des ThinkKira-Programms mitbenutzen
+        : kind === "serial"
         ? port
           ? await TransportWebSerial.createFromPort(port, 115200)
           : await TransportWebSerial.create(115200)
@@ -79,7 +81,7 @@ async function connect(kind, port = null) {
     const device = new MeshDevice(transport);
     state.device = device;
     state.transport = transport;
-    state.transportKind = { serial: "USB", wlan: "WLAN", ble: "Bluetooth" }[kind];
+    state.transportKind = { serial: "USB", wlan: "WLAN", ble: "Bluetooth", host: { serial: "USB", wlan: "WLAN", ble: "Bluetooth" }[window.ThinkKiraHost?.art] }[kind];
     state.config = {};
     state.moduleConfig = {};
     state.channels = [];
