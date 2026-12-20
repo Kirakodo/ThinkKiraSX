@@ -2,6 +2,7 @@
 // und die Gerätevorschau. Teile von Sätzen sind erlaubt: i18n.js ersetzt an Wortgrenzen, der längste Ausdruck gewinnt.
 // SPDX-License-Identifier: GPL-3.0-only
 export default {
+  "Anleitung und Hinweise": "Instructions and notes",
   "Töne": "Sounds",
   "LEDs und Töne": "LEDs and sounds",
   "LEDs: braucht ThinkKira 0.8.26 oder neuer.": "LEDs: needs ThinkKira 0.8.26 or newer.",

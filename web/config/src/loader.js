@@ -430,30 +430,34 @@ function mount() {
   ui.progress = el("div", { class: "progress mt-3", role: "progressbar", hidden: true }, ui.pbar);
   ui.info = el("div");
   ui.bar0 = el("div");
+  // Im ThinkKira-Programm (App-Stil): Anleitung und lange Hinweise eingeklappt
+  const inApp = !!window.ThinkKiraHost;
+  const hilfe = (...k) => (inApp ? el("details", { class: "tk-hilfe mb-3" }, el("summary", {}, icon("info-circle"), " Anleitung und Hinweise"), ...k.filter(Boolean)) : k);
+  const hinweis = el("p", { class: "form-text mb-0" }, "„Gerät auslesen“ zeigt Chip, Speicher und installierte Firmware, ohne etwas zu ändern. Das Backup ist ein komplettes Abbild des Geräts als .bin-Datei, Zurückspielen stellt genau diesen Stand wieder her.");
   root.replaceChildren(
     ...[
       ui.bar0,
       !("serial" in navigator) ? el("div", { class: "alert alert-warning" }, icon("exclamation-triangle"), "Dieser Browser kann keine USB-Geräte ansprechen. Bitte Chrome oder Edge am PC nutzen.") : null,
       el("p", { class: "text-muted" }, "aktuelle Version ", ui.version, " · ", el("a", { href: "https://github.com/Kirakodo/ThinkKiraSX/releases/latest", target: "_blank", rel: "noopener" }, "GitHub")),
-      el(
+      hilfe(el(
         "ol",
         {},
         el("li", {}, el("strong", {}, "Zuerst die LoRa-Antenne aufschrauben."), " Nie ohne Antenne einschalten."),
         el("li", {}, "Chrome oder Edge am PC verwenden, Gerät per USB-C anschließen."),
         el("li", {}, "Firmware wählen (normalerweise die neueste), dann „Installieren / Aktualisieren“ klicken und den Port wählen."),
         el("li", {}, "Wird das Gerät nicht gefunden: PRG halten, RST kurz drücken, PRG loslassen, noch einmal versuchen."),
-      ),
+      ), inApp && hinweis),
       el("label", { class: "form-label", for: "tk-src" }, "Firmware"),
       ui.src,
       ui.ownBox,
       ui.srcHint,
       el("div", { class: "form-check mb-3" }, ui.erase, el("label", { class: "form-check-label", for: "tk-erase" }, "Gerät vorher komplett löschen (löscht alle Einstellungen)"), ui.eraseHint),
-      el("p", { class: "form-text mb-0" }, "„Gerät auslesen“ zeigt Chip, Speicher und installierte Firmware, ohne etwas zu ändern. Das Backup ist ein komplettes Abbild des Geräts als .bin-Datei, Zurückspielen stellt genau diesen Stand wieder her."),
+      inApp ? null : hinweis,
       ui.file,
       ui.progress,
       ui.status,
       ui.info,
-    ].filter(Boolean),
+    ].flat().filter(Boolean),
   );
   renderBar();
   loadManifest();
