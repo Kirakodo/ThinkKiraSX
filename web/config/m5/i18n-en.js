@@ -1665,4 +1665,13 @@ export default {
   "andere": "others",
   "Andere Knoten": "Other nodes",
   "Kein Akku erkannt": "No battery detected",
+  "Geräte-Telemetrie ins Netz senden": "Send device telemetry to the mesh",
+  "LED-Hinweise an (Hauptschalter)": "LED hints on (main switch)",
+  "Wann die weiße LED blinkt. Herzschlag: kurzes Blinken als Lebenszeichen.": "When the white LED blinks. Heartbeat: short blink as a sign of life.",
+  "Position über WLAN bestimmen": "Position via Wi-Fi",
+  "Ist das Gerät mit WLAN verbunden, bestimmt es nach 5 Minuten ohne andere Position den Standort aus den WLANs in der Nähe (höchstens alle 10 Minuten, Genauigkeit etwa 20–200 m). Dafür gehen die Kennungen (MAC-Adressen) der WLANs in der Nähe an beacondb.net. Standard: aus.": "When connected to Wi-Fi, the device determines its location from nearby Wi-Fi networks after 5 minutes without another position (at most every 10 minutes, accuracy about 20–200 m). For this, the identifiers (MAC addresses) of nearby Wi-Fi networks are sent to beacondb.net. Default: off.",
+  "Über WLAN": "Via Wi-Fi",
+  "Vom Handy": "From the phone",
+  "LED-Hinweise": "LED hints",
+  "LED-Herzschlag": "LED heartbeat",
 };

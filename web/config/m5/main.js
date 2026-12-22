@@ -10,7 +10,7 @@ import { TransportSerial as TransportWebSerial } from "./serial.js";
 import { TransportWebBluetooth } from "@meshtastic/transport-web-bluetooth";
 import { openWlan, cleanHost, watchDevice, within } from "./live.js";
 import { create, toJson, fromJson, clone } from "@bufbuild/protobuf";
-import { renderMessage, el, group, fehlerText, deFehler } from "./form.js";
+import { renderMessage, neueFelder, telemetrieAn, mitTelemetrie, el, group, fehlerText, deFehler } from "./form.js";
 import { SECTION_LABELS, humanize } from "./labels.js";
 import { deviceBar, showMsg } from "./devicebar.js";
 import { einstellungenZeigen, enumText, werte, feldNamen, funkAbschnitte, dateiWaehlen } from "./einstellungen.js";
@@ -351,6 +351,7 @@ function backupObject() {
     out.config[k] = toJson(P.Config.ConfigSchema, create(P.Config.ConfigSchema, { payloadVariant: { case: k, value: v } }));
   for (const [k, v] of Object.entries(state.moduleConfig))
     out.moduleConfig[k] = toJson(P.ModuleConfig.ModuleConfigSchema, create(P.ModuleConfig.ModuleConfigSchema, { payloadVariant: { case: k, value: v } }));
+  out.telemetrieSenden = telemetrieAn(state.moduleConfig.telemetry);
   for (const ch of state.channels) if (ch) out.channels.push(toJson(P.Channel.ChannelSchema, ch));
   const me = state.nodes.get(state.myNodeNum);
   if (me?.user) out.owner = toJson(P.Mesh.UserSchema, me.user);
@@ -370,7 +371,7 @@ async function restoreBackup(file) {
     // ohne await: Reihenfolge bleibt über die Sendewarteschlange erhalten (siehe withEdit)
     const all = [];
     for (const j of Object.values(data.config)) all.push(d.setConfig(fromJson(P.Config.ConfigSchema, j)));
-    for (const j of Object.values(data.moduleConfig ?? {})) all.push(d.setModuleConfig(fromJson(P.ModuleConfig.ModuleConfigSchema, j)));
+    for (const j of Object.values(data.moduleConfig ?? {})) all.push(d.setModuleConfig(mitTelemetrie(fromJson(P.ModuleConfig.ModuleConfigSchema, j), data.telemetrieSenden ?? telemetrieAn(state.moduleConfig.telemetry))));
     for (const j of data.channels ?? []) all.push(d.setChannel(fromJson(P.Channel.ChannelSchema, j)));
     if (data.owner) all.push(d.setOwner(fromJson(P.Mesh.UserSchema, data.owner)));
     return Promise.all(all);
@@ -644,7 +645,7 @@ function modulNamen(nurAktive) {
       if (!nurAktive) return true;
       const m = state.moduleConfig[f.localName];
       // Telemetrie hat kein „Aktiv“, sondern je Messung einen eigenen Schalter
-      return "enabled" in m ? m.enabled : Object.entries(m).some(([k, v]) => k.endsWith("Enabled") && v === true);
+      return "enabled" in m ? m.enabled : telemetrieAn(m) || Object.entries(m).some(([k, v]) => k.endsWith("Enabled") && v === true);
     })
     .map((f) => SECTION_LABELS[f.localName] ?? f.localName);
 }
@@ -680,9 +681,9 @@ function gruppen() {
         { id: "channels", titel: "Kanäle", ic: "fa-comments", wert: `${kanaele} aktiv`, suche: ["Schlüssel (PSK)", "Kanalname", "Positionsgenauigkeit"] },
         cfg("network", "WLAN", "fa-wifi", (n) => (state.ap?.mode ? werte(state.ap.mode === 1 ? "Access Point" : "Expander", state.ap.ssid) : !n.wifiEnabled ? "Aus" : state.wifi ? (state.wifi.up ? werte("Verbunden", state.wifi.ip) : "An, nicht verbunden") : "An")),
         cfg("bluetooth", "Bluetooth", "fa-mobile-alt", (b) => (wlanAn ? "Aus, weil WLAN an ist" : b.enabled ? werte("An", enumText(C.Config_BluetoothConfig_PairingModeSchema, b.mode)) : "Aus")),
-        cfg("position", "Standort", "fa-map-marker-alt", (p) => werte(enumText(C.Config_PositionConfig_GpsModeSchema, p.gpsMode), p.fixedPosition ? "feste Position" : "")),
+        cfg("position", "Standort", "fa-map-marker-alt", (p) => werte(p.fixedPosition ? "Feste Position" : state.wifiLoc?.on ? "Über WLAN" : "Vom Handy")),
         cfg("power", "Energie", "fa-battery-three-quarters", (p) => werte(p.isPowerSaving ? "Stromsparmodus" : "Normal", akku > 100 ? "lädt (USB)" : akku >= 0 ? `Akku ${akku} %${state.energy?.charging ? " (lädt)" : ""}` : state.energy ? "Kein Akku erkannt" : "")),
-        cfg("display", "Anzeige", "fa-tv", (d) => werte(enumText(C.Config_DisplayConfig_DisplayUnitsSchema, d.units), d.use12hClock ? "12-Stunden-Uhr" : "24-Stunden-Uhr")),
+        cfg("display", "Anzeige", "fa-tv", (d) => (d.use12hClock ? "12-Stunden-Uhr" : "24-Stunden-Uhr")),
         cfg("security", "Sicherheit", "fa-lock", (s) => (s.publicKey?.length ? "Schlüssel vorhanden" : "Kein Schlüssel")),
         { id: "modules", titel: "Module", ic: "fa-puzzle-piece", wert: module.length ? module.join(", ") : "Keins aktiv", suche: modulNamen(false) },
       ],
@@ -698,20 +699,10 @@ function gruppen() {
     {
       titel: "Direkt schalten",
       zeilen: [
-        {
-          id: "sw:ton",
-          titel: "Töne",
-          ic: "fa-volume-up",
-          an: c.device && c.device.buzzerMode !== 1,
-          setzen: (an) => {
-            c.device.buzzerMode = an ? 0 : 1;
-            return saveConfig("device");
-          },
-        },
         state.led || !state.device
           ? {
               id: "sw:led",
-              titel: "Blaue LED",
+              titel: "LED-Hinweise",
               ic: "fa-lightbulb",
               an: state.led?.on,
               setzen: async (an) => {
@@ -723,7 +714,7 @@ function gruppen() {
         state.wifiLoc || !state.device
           ? {
               id: "sw:ort",
-              titel: "Position über WLAN, wenn GPS fehlt",
+              titel: "Position über WLAN bestimmen",
               ic: "fa-wifi",
               an: state.wifiLoc?.on,
               setzen: async (an) => {
@@ -769,18 +760,18 @@ function infoRow() {
 // Was die ThinkKira-Firmware nicht nutzt oder nicht enthält: bei ThinkKira-Geräten ausblenden (mit Hinweis)
 const TK_HIDE = {
   device: ["buttonGpio", "buzzerGpio", "doubleTapAsButtonPress", "disableTripleClick", "ledHeartbeatDisabled", "buzzerMode"],
-  position: ["rxGpio", "txGpio", "gpsEnGpio"],
+  position: ["rxGpio", "txGpio", "gpsEnGpio", "gpsUpdateInterval", "gpsMode"], // GPS ist im SX nicht eingebaut
   power: ["adcMultiplierOverride", "deviceBatteryInaAddress", "powermonEnables", "sdsSecs", "waitBluetoothSecs", "lsSecs", "minWakeSecs"],
   network: ["ethEnabled"],
-  display: ["gpsFormat", "screenOnSecs", "autoScreenCarouselSecs", "flipScreen", "oled", "headingBold", "wakeOnTapOrMotion", "compassOrientation", "compassNorthTop", "bearingsViewRadar", "radarFavoritesOnly", "useLongNodeName", "enableMessageBubbles"],
+  display: ["units", "displaymode", "gpsFormat", "screenOnSecs", "autoScreenCarouselSecs", "flipScreen", "oled", "headingBold", "wakeOnTapOrMotion", "compassOrientation", "compassNorthTop", "bearingsViewRadar", "radarFavoritesOnly", "useLongNodeName", "enableMessageBubbles"],
   lora: ["paFanDisabled", "femLnaMode", "serialHalOnly"],
 };
-const TK_HIDE_MODULES = ["serial", "storeForward", "rangeTest", "audio", "remoteHardware", "detectionSensor", "paxcounter", "tak", "meshBeacon", "cannedMessage", "ambientLighting"];
+const TK_HIDE_MODULES = ["serial", "storeForward", "rangeTest", "audio", "remoteHardware", "detectionSensor", "paxcounter", "tak", "meshBeacon", "cannedMessage", "ambientLighting", "externalNotification", "neighborInfo"];
 // Felder in sichtbaren Modulen, die ThinkKira nicht nutzt (Anschlüsse fest, Messungen nicht eingebaut)
 const TK_HIDE_MODULE_FIELDS = {
   mqtt: ["jsonEnabled"],
   externalNotification: ["output", "outputVibra", "outputBuzzer", "useI2sAsBuzzer", "alertMessageVibra", "alertBellVibra", "active", "usePwm", "alertMessage", "alertBell"],
-  telemetry: ["powerMeasurementEnabled", "powerUpdateInterval", "powerScreenEnabled", "healthMeasurementEnabled", "healthUpdateInterval", "healthScreenEnabled", "environmentDisplayFahrenheit", "environmentScreenEnabled", "airQualityEnabled", "airQualityInterval", "airQualityScreenEnabled"],
+  telemetry: ["powerMeasurementEnabled", "powerUpdateInterval", "powerScreenEnabled", "healthMeasurementEnabled", "healthUpdateInterval", "healthScreenEnabled", "environmentMeasurementEnabled", "environmentUpdateInterval", "environmentDisplayFahrenheit", "environmentScreenEnabled", "airQualityEnabled", "airQualityInterval", "airQualityScreenEnabled"],
 };
 const TK_HIDE_WHY = {
   device: "Die Tasten stellst du im Designer ein. Der Buzzer-Modus unten ist die Ton-Einstellung (am Gerät: Seite Einstellungen → Töne). LEDs stellst du oben im Bereich „LEDs“ ein.",
@@ -1092,6 +1083,7 @@ function pageModules() {
       group(
         SECTION_LABELS[f.localName] ?? f.localName,
         tkHidden(skip.filter((n) => f.message.fields.some((x) => x.localName === n)), TK_HIDE_WHY[f.localName]),
+        ...neueFelder(f.localName, msg),
         renderMessage(f.message, msg, { skip }),
         btn("Speichern", () => saveModule(f.localName, msg), "primary", "fa-save"),
         fuerAlle(SECTION_LABELS[f.localName] ?? f.localName, moduleSetzen(f.localName, msg)),
@@ -1168,30 +1160,15 @@ function liveBox() {
   );
 }
 
-// LEDs (ab 0.8.26): wann die blaue LED blinkt, roter Herzschlag
+// LED: das SX hat eine weiße LED. Ziel, GPS und Track (Bits 2, 8, 16) gibt es nur am M5
 const LED_EVENTS = [
   [1, "Nachricht empfangen (1× kurz)"],
-  [2, "Ziel erreicht (3×)"],
   [4, "SOS läuft (alle 2 s doppelt)"],
-  [8, "GPS hat Position gefunden (2×)"],
-  [16, "Track läuft (alle 30 s kurz)"],
   [32, "Akku unter 15 % (alle 10 s kurz)"],
 ];
-// Töne an/aus (wie am Gerät „Töne“): Buzzer-Modus 0 = alle an, 1 = aus
-function soundSwitch() {
-  const dev = state.config.device;
-  if (!dev) return null;
-  const i = el("input", { type: "checkbox", class: "form-check-input", id: "tk-sound" });
-  i.checked = dev.buzzerMode !== 1;
-  i.addEventListener("change", async () => {
-    dev.buzzerMode = i.checked ? 0 : 1;
-    await saveConfig("device");
-  });
-  return el("div", {}, el("hr", { class: "my-2" }), el("div", { class: "form-check form-switch mb-1" }, i, el("label", { class: "form-check-label", for: "tk-sound" }, "Töne")));
-}
 function ledBox() {
   const l = state.led;
-  if (!l) return group("LEDs und Töne", hint(state.kira ? "LEDs: braucht ThinkKira 0.8.26 oder neuer." : "Gerät verbinden."), soundSwitch());
+  if (!l) return group("LED", hint(state.kira ? "Wird gelesen …" : "Gerät verbinden."));
   const send = async (on, mask, beat) => {
     if (await kiraSpeichern(`led|${on ? 1 : 0}|${mask}|${beat ? 1 : 0}`)) toast("Gespeichert.");
   };
@@ -1202,13 +1179,12 @@ function ledBox() {
     return el("div", { class: "form-check form-switch mb-1" }, i, el("label", { class: "form-check-label", for: id }, label));
   };
   return group(
-    "LEDs und Töne",
-    hint("Blaue LED: wann sie blinkt. Der Hauptschalter ist auch am Gerät im Menü („LED-Hinweise“). Rote LED: kurzes Blinken als Lebenszeichen (Herzschlag); beim Laden leuchtet sie unabhängig davon."),
-    sw("tk-led-on", "Blaue LED an (Hauptschalter)", l.on, (v) => send(v, l.mask, l.beat)),
+    "LED",
+    hint("Wann die weiße LED blinkt. Herzschlag: kurzes Blinken als Lebenszeichen."),
+    sw("tk-led-on", "LED-Hinweise an (Hauptschalter)", l.on, (v) => send(v, l.mask, l.beat)),
     ...LED_EVENTS.map(([bit, label]) => sw("tk-led-" + bit, label, !!(l.mask & bit), (v) => send(l.on, v ? l.mask | bit : l.mask & ~bit, l.beat), !l.on)),
     el("hr", { class: "my-2" }),
-    sw("tk-led-beat", "Rote LED: Herzschlag", l.beat, (v) => send(l.on, l.mask, v)),
-    soundSwitch(),
+    sw("tk-led-beat", "LED-Herzschlag", l.beat, (v) => send(l.on, l.mask, v)),
   );
 }
 
@@ -1223,9 +1199,9 @@ function wifiLocBox() {
   });
   return group(
     "WLAN-Ortung",
-    hint("Hat das GPS 5 Minuten keine Position und ist das Gerät mit WLAN verbunden, bestimmt es die Position aus den WLANs in der Nähe (höchstens alle 10 Minuten, Genauigkeit etwa 20–200 m). Dafür gehen die Kennungen (MAC-Adressen) der WLANs in der Nähe an beacondb.net. Standard: aus."),
-    el("div", { class: "form-check form-switch mb-2" }, on, el("label", { class: "form-check-label", for: "tk-wifiloc" }, "Position über WLAN, wenn GPS fehlt")),
-    el("div", { class: "small text-muted mb-2" }, "Status: " + (w.status || "–")),
+    hint("Ist das Gerät mit WLAN verbunden, bestimmt es nach 5 Minuten ohne andere Position den Standort aus den WLANs in der Nähe (höchstens alle 10 Minuten, Genauigkeit etwa 20–200 m). Dafür gehen die Kennungen (MAC-Adressen) der WLANs in der Nähe an beacondb.net. Standard: aus."),
+    el("div", { class: "form-check form-switch mb-2" }, on, el("label", { class: "form-check-label", for: "tk-wifiloc" }, "Position über WLAN bestimmen")),
+    el("div", { class: "small text-muted mb-2" }, "Status: " + (w.status === "wartet auf GPS" ? "wartet" : w.status || "–")),
   );
 }
 
