@@ -1653,4 +1653,9 @@ export default {
   "Verstärker": "Repeater",
   "Weit / schnell": "Long / fast",
   "Module": "Modules",
+  "Noch keine anderen": "No others yet",
+  "anderer": "other",
+  "andere": "others",
+  "Andere Knoten": "Other nodes",
+  "Kein Akku erkannt": "No battery detected",
 };

@@ -606,7 +606,12 @@ const configSchema = (section) => P.Config.ConfigSchema.fields.find((f) => f.loc
 function modulNamen(nurAktive) {
   return P.ModuleConfig.ModuleConfigSchema.fields
     .filter((f) => state.moduleConfig[f.localName] && !(state.kira && TK_HIDE_MODULES.includes(f.localName)))
-    .filter((f) => !nurAktive || state.moduleConfig[f.localName].enabled)
+    .filter((f) => {
+      if (!nurAktive) return true;
+      const m = state.moduleConfig[f.localName];
+      // Telemetrie hat kein „Aktiv“, sondern je Messung einen eigenen Schalter
+      return "enabled" in m ? m.enabled : Object.entries(m).some(([k, v]) => k.endsWith("Enabled") && v === true);
+    })
     .map((f) => SECTION_LABELS[f.localName] ?? f.localName);
 }
 async function sicherungEinspielen() {
@@ -626,8 +631,9 @@ function gruppen() {
   const wert = (section, fn) => (c[section] ? fn(c[section]) : "wird gelesen …");
   const cfg = (section, titel, ic, fn) => ({ id: "cfg:" + section, titel, ic, wert: wert(section, fn), suche: feldNamen(configSchema(section), tkHide(section)) });
   const me = state.nodes.get(state.myNodeNum);
-  const akku = state.energy?.battery >= 0 ? state.energy.battery : me?.deviceMetrics?.batteryLevel;
+  const akku = state.energy ? state.energy.battery : me?.deviceMetrics?.batteryLevel; // gleiche Quelle wie die Seite „Energie“
   const kanaele = state.channels.filter((ch) => ch && ch.role !== 0).length;
+  const andere = [...state.nodes.keys()].filter((n) => n !== state.myNodeNum).length; // ohne das eigene Gerät, wie auf der Seite „Knoten“
   const module = modulNamen(true);
   const wlanAn = !!c.network?.wifiEnabled;
   return [
@@ -641,7 +647,7 @@ function gruppen() {
         cfg("network", "WLAN", "fa-wifi", (n) => (state.ap?.mode ? werte(state.ap.mode === 1 ? "Access Point" : "Expander", state.ap.ssid) : !n.wifiEnabled ? "Aus" : state.wifi ? (state.wifi.up ? werte("Verbunden", state.wifi.ip) : "An, nicht verbunden") : "An")),
         cfg("bluetooth", "Bluetooth", "fa-mobile-alt", (b) => (wlanAn ? "Aus, weil WLAN an ist" : b.enabled ? werte("An", enumText(C.Config_BluetoothConfig_PairingModeSchema, b.mode)) : "Aus")),
         cfg("position", "Standort", "fa-map-marker-alt", (p) => werte(enumText(C.Config_PositionConfig_GpsModeSchema, p.gpsMode), p.fixedPosition ? "feste Position" : "")),
-        cfg("power", "Energie", "fa-battery-three-quarters", (p) => werte(p.isPowerSaving ? "Stromsparmodus" : "Normal", akku > 100 ? "lädt (USB)" : akku >= 0 ? `Akku ${akku} %` : "")),
+        cfg("power", "Energie", "fa-battery-three-quarters", (p) => werte(p.isPowerSaving ? "Stromsparmodus" : "Normal", akku > 100 ? "lädt (USB)" : akku >= 0 ? `Akku ${akku} %${state.energy?.charging ? " (lädt)" : ""}` : state.energy ? "Kein Akku erkannt" : "")),
         cfg("display", "Anzeige", "fa-tv", (d) => werte(enumText(C.Config_DisplayConfig_DisplayUnitsSchema, d.units), d.use12hClock ? "12-Stunden-Uhr" : "24-Stunden-Uhr")),
         cfg("security", "Sicherheit", "fa-lock", (s) => (s.publicKey?.length ? "Schlüssel vorhanden" : "Kein Schlüssel")),
         { id: "modules", titel: "Module", ic: "fa-puzzle-piece", wert: module.length ? module.join(", ") : "Keins aktiv", suche: modulNamen(false) },
@@ -651,7 +657,7 @@ function gruppen() {
       titel: "Mesh und Alltag",
       zeilen: [
         { id: "messages", titel: "Nachrichten", ic: "fa-envelope", neu: state.unread, wert: state.unread ? `${state.unread} neu` : "Keine neuen" },
-        { id: "nodes", titel: "Knoten", ic: "fa-users", wert: `${state.nodes.size} bekannt` },
+        { id: "nodes", titel: "Knoten", ic: "fa-users", wert: andere ? `${andere} ${andere === 1 ? "anderer" : "andere"}` : "Noch keine anderen" },
         { id: "sos", titel: "SOS", ic: "fa-bell", wert: state.sos?.text, suche: ["Notfall", "Webhook"] },
       ],
     },
@@ -722,7 +728,7 @@ function infoRow() {
     item("Name", me?.user?.longName ?? "–"),
     item("Knoten-Nr.", state.myNodeNum ? "!" + state.myNodeNum.toString(16).padStart(8, "0") : "–"),
     item("Firmware", md?.firmwareVersion ?? "–"),
-    item("Knoten bekannt", String(state.nodes.size)),
+    item("Andere Knoten", String([...state.nodes.keys()].filter((n) => n !== state.myNodeNum).length)),
   );
 }
 
@@ -1406,7 +1412,10 @@ function distKm(a, b) {
 const kmText = (d) => (d === null ? "–" : d < 1 ? Math.round(d * 1000) + " m" : d.toFixed(d < 10 ? 1 : 0).replace(".", ",") + " km");
 
 function pageMessages() {
-  state.unread = 0;
+  if (state.unread) {
+    state.unread = 0;
+    renderSoon(); // Zahl in der Liste auch gleich zurücksetzen
+  }
   const chans = state.channels.filter((c) => c && c.role !== 0);
   const others = [...state.nodes.values()].filter((n) => n.num !== state.myNodeNum).sort((a, b) => (b.lastHeard ?? 0) - (a.lastHeard ?? 0));
   const sel = el("select", { class: "form-select form-select-sm", "aria-label": "Empfänger", onchange: (e) => ((state.msgTo = e.target.value), render()) });
