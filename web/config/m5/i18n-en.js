@@ -2,6 +2,13 @@
 // und die Gerätevorschau. Teile von Sätzen sind erlaubt: i18n.js ersetzt an Wortgrenzen, der längste Ausdruck gewinnt.
 // SPDX-License-Identifier: GPL-3.0-only
 export default {
+  "Bitte zuerst die rot markierten Felder prüfen.": "Please check the fields marked in red first.",
+  "Bitte beide Namen eingeben.": "Please enter both names.",
+  "Zu lang. Bitte kürzen und noch einmal speichern.": "Too long. Please shorten it and save again.",
+  "Nicht gespeichert: Das Gerät nimmt keine Daten an.": "Not saved: the device does not accept data.",
+  "Das Gerät hat die Einstellung abgelehnt.": "The device rejected the setting.",
+  "Countdown 0–30 s, Wiederholen 30–3600 s, Kanal 0–7.": "Countdown 0–30 s, repeat 30–3600 s, channel 0–7.",
+  "Bitte mindestens eine Antwort eingeben.": "Please enter at least one reply.",
   "Anleitung und Hinweise": "Instructions and notes",
   "Töne": "Sounds",
   "LEDs und Töne": "LEDs and sounds",
