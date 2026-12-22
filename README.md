@@ -2,9 +2,13 @@
 
 Eigene Firmware für das **LoRa V4 Kit** (Meshnology, = Heltec WiFi LoRa 32 V4, SX1262 + ESP32-S3, OLED 128×64).
 
-> **Stand: v0.8.8 (22.12.2026).** Neu: Name und alle anderen Eingaben im Konfigurator bleiben gespeichert (vorher kam manchmal der alte Wert zurück), zu lange Texte werden schon beim Tippen begrenzt. 0.8.7: Werte in der Einstellungs-Liste passen jetzt zu den Seiten (Knoten ohne das eigene Gerät, Akku, Module, Nachrichten). 0.8.6: Im ThinkKira-Programm sind die Einstellungen jetzt eine Liste mit Suche, Gruppen, aktuellen Werten und Schaltern. 0.8.5: Im ThinkKira-Programm mit mehreren verbundenen Geräten „Für alle übernehmen“ (Einstellungen, Kanäle, Design an mehrere Geräte). 0.8.4: „Gerät suchen“ (Hinweis + Blinken, aus dem ThinkKira-Programm), Werkzeuge im Programm im App-Stil. Im ThinkKira-Programm verbinden sich Konfigurator und Designer von selbst. Funkt mit den ThinkKira-M5-Geräten (Kira-Funk) oder im Meshtastic-Netz. Eigene OLED-Oberfläche, Rollen, SOS, Update per WLAN, eigenes WLAN als Access Point oder Expander. Neu: Update ohne Internet am Gerät über das ThinkKira-Programm.
+> **Stand: v0.8.8 (22.12.2026).** Neu: Name und alle anderen Eingaben im Konfigurator bleiben gespeichert, zu lange Texte werden schon beim Tippen begrenzt. Ältere Versionen: [Versionen](#versionen).
 
 Basiert auf [ThinkKiraM5](https://github.com/Kirakodo/ThinkKiraM5) (Meshtastic-Fork), angepasst an das V4-Board. Ohne GPS.
+
+## Inhalt
+
+[Funktionen](#funktionen) · [Bedienung](#bedienung-taste-prg) · [Installieren](#installieren) · [ThinkKira-Programm](#thinkkira-programm-pc-und-android) · [Versionen](#versionen) · [Mehr](#mehr)
 
 ## Funktionen
 
@@ -28,7 +32,7 @@ Basiert auf [ThinkKiraM5](https://github.com/Kirakodo/ThinkKiraM5) (Meshtastic-F
 | lang (0,6 s) | Menü öffnen / auswählen |
 | 3,5 s halten | ausschalten (PRG drücken = wieder an) |
 
-Die Taste RST startet das Gerät neu. Seiten, Startseite, Statuszeile und Schnellantworten stellst du im Designer ein (ohne Gerät oder per USB/Bluetooth).
+Die Taste RST startet das Gerät neu. Seiten, Startseite, Statuszeile und Schnellantworten stellst du im Designer ein (ohne Gerät, per USB/Bluetooth oder im ThinkKira-Programm).
 
 ## Installieren
 
@@ -38,7 +42,32 @@ Die Taste RST startet das Gerät neu. Seiten, Startseite, Statuszeile und Schnel
 2. Gerät per USB-C anschließen, „Installieren / Aktualisieren“ klicken. Von 0.1.x wird das Gerät einmal komplett gelöscht (hakt der Loader selbst an).
 3. Wird es nicht gefunden: **PRG** halten, **RST** kurz drücken, noch einmal versuchen.
 
-Danach kommen Updates per WLAN (Einstellungen → lang → „Update suchen“) oder wieder über den Loader.
+Danach kommen Updates per WLAN (Einstellungen → lang → „Update suchen“) über den Loader oder ohne Kabel aus dem ThinkKira-Programm.
+
+## ThinkKira-Programm (PC und Android)
+
+Ein Programm für alle ThinkKira-Geräte: [ThinkKira](https://github.com/Kirakodo/ThinkKira#download) für Windows und Android.
+
+- Verbindet sich einmal mit dem SX (WLAN, Bluetooth oder am PC USB) und merkt es sich. Konfigurator und Designer nutzen diese Verbindung.
+- **Einstellungen** als Liste mit Suche, Gruppen und aktuellen Werten. **Für alle übernehmen** schickt Einstellungen, Kanäle oder ein Design an mehrere Geräte.
+- **Blinken:** Das gesuchte Gerät zeigt einen Hinweis und blinkt (kein Ton).
+- **Update ohne Kabel**, auch wenn das Gerät kein Internet hat.
+
+## Versionen
+
+| Version | Inhalt |
+|---|---|
+| 0.8.8 | Eingaben im Konfigurator bleiben gespeichert |
+| 0.8.7 | Werte in der Einstellungs-Liste passen zu den Seiten (Knoten, Akku, Module, Nachrichten) |
+| 0.8.6 | Einstellungen im ThinkKira-Programm als Liste mit Suche, Gruppen, Werten und Schaltern |
+| 0.8.5 | „Für alle übernehmen“ bei mehreren Geräten |
+| 0.8.4 | „Gerät suchen“ (Hinweis und Blinken), Werkzeuge im App-Stil |
+| 0.8.3 | Werkzeuge nutzen die zentrale Verbindung des ThinkKira-Programms |
+| 0.8.2 | Update ohne Internet am Gerät |
+| 0.8.1 | WLAN-Signal-Anzeige mit Platz-Tipp |
+| 0.8.0 | WLAN als Access Point oder Expander |
+
+Alle Versionen: [Releases](https://github.com/Kirakodo/ThinkKiraSX/releases).
 
 ## Mehr
 
