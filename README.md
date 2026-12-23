@@ -4,7 +4,7 @@ Eigene Firmware für das **LoRa V4 Kit** (Meshnology, = Heltec WiFi LoRa 32 V4, 
 
 > **Stand: v0.8.10 (23.12.2026).** Neu: Knopf „Neue Mesh-Nummer“ (Sicherheit), Sicherungen kopieren den Schlüssel nicht mehr auf ein anderes Gerät. Ältere Versionen: [Versionen](#versionen).
 
-Basiert auf [ThinkKiraM5](https://github.com/Kirakodo/ThinkKiraM5) (Meshtastic-Fork), angepasst an das V4-Board. Ohne GPS.
+Basiert auf [ThinkKiraM5](https://github.com/Kirakodo/ThinkKiraM5) (Meshtastic-Fork), angepasst an das V4-Board. Ohne GPS: Einen festen Standort trägst du im Konfigurator unter „Standort“ ein.
 
 ## Inhalt
 
