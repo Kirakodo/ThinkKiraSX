@@ -2,9 +2,9 @@
 
 Eigene Firmware für das **LoRa V4 Kit** (Meshnology, = Heltec WiFi LoRa 32 V4, SX1262 + ESP32-S3, OLED 128×64).
 
-> **Stand: v0.8.10 (23.12.2026).** Neu: Knopf „Neue Mesh-Nummer“ (Sicherheit), Sicherungen kopieren den Schlüssel nicht mehr auf ein anderes Gerät. Ältere Versionen: [Versionen](#versionen).
+> **Stand: v0.8.11 (23.12.2026).** Neu: Box „Fester Standort“ im Konfigurator: Koordinaten eintragen, weil das SX kein GPS hat. Ältere Versionen: [Versionen](#versionen).
 
-Basiert auf [ThinkKiraM5](https://github.com/Kirakodo/ThinkKiraM5) (Meshtastic-Fork), angepasst an das V4-Board. Ohne GPS.
+Basiert auf [ThinkKiraM5](https://github.com/Kirakodo/ThinkKiraM5) (Meshtastic-Fork), angepasst an das V4-Board. Ohne GPS: Einen festen Standort trägst du im Konfigurator unter „Standort“ ein.
 
 ## Inhalt
 
@@ -59,6 +59,7 @@ Ein Programm für alle ThinkKira-Geräte: [ThinkKira](https://github.com/Kirakod
 | Version | Inhalt |
 |---|---|
 | 0.8.10 | Knopf „Neue Mesh-Nummer“ (Sicherheit), Sicherungen kopieren den Schlüssel nicht mehr auf ein anderes Gerät |
+| 0.8.11 | Box „Fester Standort“ im Konfigurator: Koordinaten eintragen, weil das SX kein GPS hat |
 | 0.8.9 | Konfigurator zeigt nur noch, was das SX kann, Schalter für Geräte-Telemetrie |
 | 0.8.8 | Eingaben im Konfigurator bleiben gespeichert |
 | 0.8.7 | Werte in der Einstellungs-Liste passen zu den Seiten (Knoten, Akku, Module, Nachrichten) |
