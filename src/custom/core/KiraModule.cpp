@@ -165,7 +165,7 @@ void KiraModule::handleLocal(char *cmd)
             char *on = cmd + 5, *ev = strchr(on, '|'), *nm = ev ? strchr(ev + 1, '|') : nullptr;
             char *url = nm ? strchr(nm + 1, '|') : nullptr;
             if (url && strlen(url + 1) < sizeof(s.liveUrl) && (size_t)(url - nm - 1) < sizeof(s.liveName)) {
-                s.liveOn = atoi(on) != 0;
+                liveSet(atoi(on) != 0);
                 s.liveEvery = (uint16_t)std::min(3600, std::max(15, atoi(ev + 1)));
                 memcpy(s.liveName, nm + 1, url - nm - 1);
                 s.liveName[url - nm - 1] = 0;

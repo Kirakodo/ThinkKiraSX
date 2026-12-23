@@ -143,7 +143,7 @@ export default {
   "Bitte gültige Webhook-Adressen eingeben (beginnen mit https://).": "Please enter valid webhook addresses (start with https://).",
   "Solange es an ist, zeigt das Gerät oben einen Punkt im Ring.": "While it is on, the device shows a dot in a ring at the top.",
   "Live-Standort (Punkt im Ring, nur wenn an, ab 0.8.7)": "Live location (dot in a ring, only when on, from 0.8.7)",
-  "Nach jedem Neustart ist es aus, Adresse und Name bleiben.": "It is off after every restart, address and name are kept.",
+  "Es bleibt auch nach einem Neustart an, bis du es ausschaltest.": "It stays on after a restart until you switch it off.",
   "Einstellungen bleiben immer ganz hinten.": "Settings always stay last.",
   "Name auf der Karte (leer = Gerätename)": "Name on the map (empty = device name)",
   "Gerätename": "Device name",

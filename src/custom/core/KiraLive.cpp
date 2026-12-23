@@ -579,6 +579,19 @@ void sosWebhooks(const char *text, bool active)
 #endif
 }
 
+bool liveSaved()
+{
+    return liveBefore >= 0 ? liveBefore : settings().liveOn;
+}
+
+void liveSet(bool on)
+{
+    if (liveBefore >= 0)
+        liveBefore = on; // SOS läuft: gilt danach
+    else
+        settings().liveOn = on;
+}
+
 void liveSos(bool on)
 {
     Settings &s = settings();
@@ -586,7 +599,7 @@ void liveSos(bool on)
     if (on) {
         if (liveBefore < 0)
             liveBefore = s.liveOn;
-        s.liveOn = 1; // nur zur Laufzeit; nach einem Neustart ist Live ohnehin aus
+        s.liveOn = 1; // nur zur Laufzeit, gespeichert wird liveSaved()
         lastTryMs = 0; // sofort senden
     } else {
 #if HAS_WIFI
