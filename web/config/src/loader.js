@@ -374,11 +374,16 @@ function download(data, name) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
+// Ein Backup ist ein komplettes Abbild samt Schlüssel. Auf einem anderen Gerät hätten danach beide dieselbe Mesh-Nummer.
+// Die MAC-Adresse steht im Dateinamen, daran ist das Gerät zu erkennen (ältere Backups haben sie nicht).
+const macTeil = (mac) => String(mac).replace(/[^0-9a-f]/gi, "").toLowerCase();
+const MESH_HINWEIS = "Gib diesem Gerät danach im Konfigurator unter „Sicherheit“ eine neue Mesh-Nummer, sonst gelten beide im Mesh als ein Gerät.";
 function backup() {
   run(async (keep) => {
     const { loader } = keep(await connect());
     const bi = await bootInfo(loader);
     showInfo(bi.sections);
+    const mac = macTeil(await loader.chip.readMac(loader));
     const sizeStr = bi.size || "16MB";
     const total = (SIZES[sizeStr] || 16) * 1024 * 1024;
     const image = new Uint8Array(total);
@@ -390,7 +395,7 @@ function backup() {
     }
     await rebootToFirmware(loader);
     setProgress(100, true);
-    download(image, "thinkkira-sx-backup-" + new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-") + ".bin");
+    download(image, "thinkkira-sx-backup-" + mac + "-" + new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-") + ".bin");
     setStatus("Backup gespeichert. Die Datei enthält Firmware und alle Einstellungen.", "ok");
   });
 }
@@ -401,8 +406,14 @@ function restoreFile() {
     const data = new Uint8Array(await f.arrayBuffer());
     if (data.length < 0x10000 || data.length % 0x1000) throw deFehler("Die Datei ist kein vollständiges Backup.");
     const conn = keep(await connect());
+    const von = f.name.match(/backup-([0-9a-f]{12})-/)?.[1];
+    const fremd = von && von !== macTeil(await conn.loader.chip.readMac(conn.loader));
+    if (fremd && !confirm("Dieses Backup stammt von einem anderen Gerät. Trotzdem zurückspielen? " + MESH_HINWEIS)) {
+      await rebootToFirmware(conn.loader);
+      return setStatus("Abgebrochen. Nichts wurde verändert.");
+    }
     await writeImage(conn.loader, data, 0, false);
-    setStatus("Backup „" + f.name + "“ wurde zurückgespielt. Das Gerät startet neu.", "ok");
+    setStatus("Backup „" + f.name + "“ wurde zurückgespielt. Das Gerät startet neu." + (fremd ? " " + MESH_HINWEIS : von ? "" : " Stammt es von einem anderen Gerät? " + MESH_HINWEIS), "ok");
   });
 }
 
