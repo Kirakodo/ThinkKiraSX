@@ -71,6 +71,8 @@ async function wlanTransport(host) {
   }
 }
 
+// Gleich nach dem Verbinden geht die erste Frage manchmal verloren: ohne Antwort noch dreimal fragen
+const kiraNachfragen = (device, cmd) => [4000, 9000, 16000].forEach((ms) => setTimeout(() => state.device === device && !state.kira && kiraSend(cmd), ms));
 async function connect(kind, port = null) {
   try {
     setStatus("verbinde …");
@@ -132,6 +134,7 @@ async function connect(kind, port = null) {
         setStatus("verbunden");
         kiraSend(`time|${Math.floor(Date.now() / 1000)}`); // Uhr des Geräts nach dem PC stellen
         kiraSend("get");
+        kiraNachfragen(device, "get");
       }
       else if (s === 2 && state.device === device && !state.closing) {
         // Gerät weg (Kabel gezogen, Neustart, Bluetooth aus): aufräumen
@@ -788,7 +791,7 @@ function gruppen() {
     {
       titel: "Fortgeschritten",
       zeilen: [
-        { id: "info", titel: "Geräte-Info und Protokoll", ic: "fa-file-alt", wert: k ? "ThinkKira " + k.version : state.metadata?.firmwareVersion, suche: ["Firmware", "Knoten-Nr.", "Laufzeit"] },
+        { id: "info", titel: "Geräte-Info und Protokoll", ic: "fa-file-alt", wert: firmwareText(), suche: ["Firmware", "Knoten-Nr.", "Laufzeit"] },
         { id: "a:neustart", titel: "Neustart", ic: "fa-redo", wert: "Gerät startet neu", aktion: () => confirm("Gerät jetzt neu starten?") && state.device?.reboot(2) },
         { id: "a:werk", titel: "Werkseinstellungen", ic: "fa-exclamation-triangle", gefahr: true, wert: "Setzt alle Einstellungen zurück", aktion: () => confirm("Alle Einstellungen auf Werkseinstellungen zurücksetzen?") && state.device?.factoryResetConfig() },
       ],
@@ -796,8 +799,11 @@ function gruppen() {
   ];
 }
 
+// Laufende Firmware: ThinkKira-Version; ohne ThinkKira steht „Meshtastic“ davor, damit die Nummern nicht verwechselt werden
+const firmwareText = () =>
+  state.kira?.version ? "ThinkKira " + state.kira.version : state.metadata?.firmwareVersion ? "Meshtastic " + state.metadata.firmwareVersion : null;
+
 function infoRow() {
-  const md = state.metadata;
   const me = state.nodes.get(state.myNodeNum);
   const item = (label, value) =>
     el("div", { class: "col-6 col-md-3" }, el("div", { class: "small text-muted" }, label), el("div", { class: "fw-bold" }, value));
@@ -806,7 +812,7 @@ function infoRow() {
     { class: "row g-2 mb-3" },
     item("Name", me?.user?.longName ?? "–"),
     item("Knoten-Nr.", state.myNodeNum ? "!" + state.myNodeNum.toString(16).padStart(8, "0") : "–"),
-    item("Firmware", md?.firmwareVersion ?? "–"),
+    item("Firmware", firmwareText() ?? "–"),
     item("Andere Knoten", String([...state.nodes.keys()].filter((n) => n !== state.myNodeNum).length)),
   );
 }
