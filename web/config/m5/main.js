@@ -18,6 +18,7 @@ import { mqttSeite, mqttWert, mqttAntwort } from "./mqtt.js";
 import { fuerAlleKnopf, einstellungen } from "./fueralle.js";
 import { kiraBefehl, geschrieben, seitenSchutz } from "./speichern.js";
 import { chipNummer, neuerSchluessel, ohneFremdeSchluessel, sicherheitSenden } from "./schluessel.js";
+import { festerStandortBox } from "./standort.js";
 
 const P = Protobuf;
 const STATUS_CONFIGURED = 7;
@@ -716,7 +717,7 @@ function gruppen() {
   const c = state.config;
   const k = state.kira;
   const wert = (section, fn) => (c[section] ? fn(c[section]) : "wird gelesen …");
-  const cfg = (section, titel, ic, fn) => ({ id: "cfg:" + section, titel, ic, wert: wert(section, fn), suche: [...feldNamen(configSchema(section), tkHide(section)), ...(section === "security" ? ["Mesh-Nummer"] : [])] });
+  const cfg = (section, titel, ic, fn) => ({ id: "cfg:" + section, titel, ic, wert: wert(section, fn), suche: [...feldNamen(configSchema(section), tkHide(section)), ...({ security: ["Mesh-Nummer"], position: ["Fester Standort"] }[section] ?? [])] });
   const me = state.nodes.get(state.myNodeNum);
   const akku = state.energy ? state.energy.battery : me?.deviceMetrics?.batteryLevel; // gleiche Quelle wie die Seite „Energie“
   const kanaele = state.channels.filter((ch) => ch && ch.role !== 0).length;
@@ -813,7 +814,7 @@ function infoRow() {
 // Was die ThinkKira-Firmware nicht nutzt oder nicht enthält: bei ThinkKira-Geräten ausblenden (mit Hinweis)
 const TK_HIDE = {
   device: ["buttonGpio", "buzzerGpio", "doubleTapAsButtonPress", "disableTripleClick", "ledHeartbeatDisabled", "buzzerMode"],
-  position: ["rxGpio", "txGpio", "gpsEnGpio", "gpsUpdateInterval", "gpsMode"], // GPS ist im SX nicht eingebaut
+  position: ["fixedPosition", "rxGpio", "txGpio", "gpsEnGpio", "gpsUpdateInterval", "gpsMode"], // GPS ist im SX nicht eingebaut
   power: ["adcMultiplierOverride", "deviceBatteryInaAddress", "powermonEnables", "sdsSecs", "waitBluetoothSecs", "lsSecs", "minWakeSecs"],
   network: ["ethEnabled"],
   display: ["units", "displaymode", "gpsFormat", "screenOnSecs", "autoScreenCarouselSecs", "flipScreen", "oled", "headingBold", "wakeOnTapOrMotion", "compassOrientation", "compassNorthTop", "bearingsViewRadar", "radarFavoritesOnly", "useLongNodeName", "enableMessageBubbles"],
@@ -1622,7 +1623,7 @@ function pageContent() {
   if (p === "channels") return pageChannels();
   if (p === "mqtt") return mqttSeite({ state, weg: "wlan", btn, grid, toast, withEdit, kiraSend, kiraSpeichern });
   if (p === "cfg:power") return el("div", {}, grid(kiraBoxes().energyBox), pageConfig("power"));
-  if (p === "cfg:position") return el("div", {}, pageConfig("position"), grid(liveBox(), wifiLocBox()));
+  if (p === "cfg:position") return el("div", {}, pageConfig("position"), grid(festerStandortBox({ state, toast, renderSoon }), liveBox(), wifiLocBox()));
   if (p === "cfg:device") return el("div", {}, grid(ledBox()), pageConfig("device"));
   if (p.startsWith("cfg:")) return pageConfig(p.slice(4));
   if (p === "modules") return pageModules();
