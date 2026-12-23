@@ -1,3 +1,4 @@
+#include "custom/core/KiraMqtt.h"
 #include "custom/features.h"
 #include "UptimeClock.h"
 #include "configuration.h"
@@ -320,7 +321,7 @@ static int32_t reconnectWiFi()
     }
 
 #ifndef DISABLE_NTP
-    if (WiFi.isConnected() && (!Throttle::isWithinTimespanMs(lastrun_ntp, 43200000) || (lastrun_ntp == 0))) { // every 12 hours
+    if (ThinkKira::mqttHas(ThinkKira::MQTT_RX_TIME) && WiFi.isConnected() && (!Throttle::isWithinTimespanMs(lastrun_ntp, 43200000) || (lastrun_ntp == 0))) { // every 12 hours
         LOG_DEBUG("Update NTP time from %s", config.network.ntp_server);
         if (timeClient.forceUpdate()) {
             LOG_DEBUG("NTP success - set RTCQualityNTP if needed");

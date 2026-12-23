@@ -16,6 +16,7 @@ constexpr uint8_t SYNC_KIRA = 0x24;
 enum LightMode : uint8_t { LIGHT_OFF = 0, LIGHT_ON_KEY = 1, LIGHT_ALWAYS = 2 };
 
 struct Settings {
+    uint16_t mqttMask = 0x1ff; // MQTT: was gesendet und geholt wird (KiraMqtt.h), Vorgabe alles
     RadioMode radioMode = RADIO_KIRA; // Vorgabe ab 0.8.8: Kira-Funk (bestehende Geräte behalten ihren gespeicherten Modus)
     LightMode light = LIGHT_ALWAYS; // Hintergrundlicht
     bool leds = true;               // LED-Hinweise (Hauptschalter blaue LED)

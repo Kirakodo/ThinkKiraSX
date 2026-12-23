@@ -14,6 +14,7 @@ import { renderMessage, neueFelder, telemetrieAn, mitTelemetrie, el, group, fehl
 import { SECTION_LABELS, humanize } from "./labels.js";
 import { deviceBar, showMsg } from "./devicebar.js";
 import { einstellungenZeigen, enumText, werte, feldNamen, funkAbschnitte, dateiWaehlen } from "./einstellungen.js";
+import { mqttSeite, mqttWert, mqttAntwort } from "./mqtt.js";
 import { fuerAlleKnopf, einstellungen } from "./fueralle.js";
 import { kiraBefehl, geschrieben, seitenSchutz } from "./speichern.js";
 import { chipNummer, neuerSchluessel, ohneFremdeSchluessel, sicherheitSenden } from "./schluessel.js";
@@ -102,6 +103,10 @@ async function connect(kind, port = null) {
     state.sosXDraft = null;
     state.sosEntwurf = state.nameEntwurf = state.modusEntwurf = state.antwortEntwurf = state.apEntwurf = null;
     state.live = null;
+    state.liveFrage = 0;
+    state.mq = null;
+    state.mqAlt = undefined;
+    state.mqFrage = 0;
   state.wifiLoc = null;
     state.wifiLoc = null;
     state.boot = null;
@@ -447,6 +452,12 @@ function onKiraPacket(p) {
     renderSoon();
     return;
   }
+  if (kind === "mq") {
+    state.mqAlt = false;
+    state.mq = mqttAntwort([a, b]);
+    renderSoon();
+    return;
+  }
   if (kind === "lv") {
     // Live-Standort: lv|an|sekunden|status|name|url
     state.live = { on: a === "1", every: +b, status: rest[0] ?? "", name: rest[1] ?? "", url: rest.slice(2).join("|") };
@@ -511,6 +522,10 @@ function onKiraPacket(p) {
     state.kira = { mode: a, version: b };
     if (versionAtLeastK("0.7.2") && !state.bootLog) kiraSend("bl");
     if (versionAtLeastK("0.8.6") && !state.live) kiraSend("live");
+    if (versionAtLeastK("0.8.10") && !state.mq && state.mqAlt === undefined) {
+      state.mqAlt = true; // Antwort steht aus
+      kiraSend("mqtt");
+    }
     if (versionAtLeastK("0.8.14") && !state.wifiLoc) kiraSend("wifiloc");
     if (versionAtLeastK("0.8.26") && !state.led) kiraSend("led");
     renderSoon();
@@ -543,6 +558,7 @@ function onKiraPacket(p) {
     state.page === "kira" ? render() : renderSoon();
     return;
   }
+  if (kind === "err" && a === "unbekannter Befehl" && state.mqAlt) return void (state.mqAlt = false); // ältere Firmware ohne MQTT-Auswahl
   if (kind === "err") {
     toast("Gerät meldet: " + a, true);
     return;
@@ -667,6 +683,7 @@ const PAGES = [
   { id: "cfg:bluetooth", title: "Bluetooth", ic: "fa-mobile-alt" },
   { id: "cfg:display", title: "Anzeige", ic: "fa-tv" },
   { id: "cfg:security", title: "Sicherheit", ic: "fa-lock" },
+  { id: "mqtt", title: "MQTT", ic: "fa-cloud", wenn: () => !!state.mq },
   { id: "modules", title: "Module", ic: "fa-puzzle-piece" },
   { id: "sos", title: "SOS", ic: "fa-bell" },
   { id: "system", title: "System", ic: "fa-cog" },
@@ -676,7 +693,7 @@ const PAGES = [
 const configSchema = (section) => P.Config.ConfigSchema.fields.find((f) => f.localName === section).message;
 function modulNamen(nurAktive) {
   return P.ModuleConfig.ModuleConfigSchema.fields
-    .filter((f) => state.moduleConfig[f.localName] && !(state.kira && TK_HIDE_MODULES.includes(f.localName)))
+    .filter((f) => state.moduleConfig[f.localName] && !(state.kira && TK_HIDE_MODULES.includes(f.localName)) && !(state.mq && f.localName === "mqtt"))
     .filter((f) => {
       if (!nurAktive) return true;
       const m = state.moduleConfig[f.localName];
@@ -721,6 +738,7 @@ function gruppen() {
         cfg("power", "Energie", "fa-battery-three-quarters", (p) => werte(p.isPowerSaving ? "Stromsparmodus" : "Normal", akku > 100 ? "lädt (USB)" : akku >= 0 ? `Akku ${akku} %${state.energy?.charging ? " (lädt)" : ""}` : state.energy ? "Kein Akku erkannt" : "")),
         cfg("display", "Anzeige", "fa-tv", (d) => (d.use12hClock ? "12-Stunden-Uhr" : "24-Stunden-Uhr")),
         cfg("security", "Sicherheit", "fa-lock", (s) => (s.publicKey?.length ? "Schlüssel vorhanden" : "Kein Schlüssel")),
+        ...(state.mq ? [{ id: "mqtt", titel: "MQTT", ic: "fa-cloud", wert: mqttWert(state), suche: ["Server", "Broker", "Senden", "Holen", "Uhrzeit"] }] : []),
         { id: "modules", titel: "Module", ic: "fa-puzzle-piece", wert: module.length ? module.join(", ") : "Keins aktiv", suche: modulNamen(false) },
       ],
     },
@@ -1106,7 +1124,7 @@ function pageChannels() {
 
 function pageModules() {
   const boxes = [];
-  const hide = state.kira ? TK_HIDE_MODULES : [];
+  const hide = state.kira ? [...TK_HIDE_MODULES, ...(state.mq ? ["mqtt"] : [])] : [];
   const hidden = [];
   for (const f of P.ModuleConfig.ModuleConfigSchema.fields) {
     const msg = state.moduleConfig[f.localName];
@@ -1166,7 +1184,16 @@ function laufzeit(s) {
 
 function liveBox() {
   const s = state.live;
-  if (!s) return group("Live-Standort", hint(state.kira ? "Wird gelesen …" : "Gerät verbinden."));
+  if (!s) {
+    // Antwort verloren gegangen: noch einmal fragen, statt für immer zu warten
+    const kann = state.kira && versionAtLeastK("0.8.6");
+    if (kann && !(Date.now() - state.liveFrage < 5000)) {
+      state.liveFrage = Date.now();
+      setTimeout(() => kiraSend("live"), 0);
+      setTimeout(renderSoon, 5500);
+    }
+    return group("Live-Standort", hint(!state.kira ? "Gerät verbinden." : kann ? "Wird gelesen …" : "Braucht ThinkKira 0.8.6 oder neuer."));
+  }
   const on = el("input", { type: "checkbox", class: "form-check-input", id: "tk-live-on" });
   on.checked = s.on;
   const url = el("input", { type: "url", id: "tk-live-url", class: "form-control form-control-sm", maxlength: "159", placeholder: "https://example.com/live", value: s.url });
@@ -1185,7 +1212,8 @@ function liveBox() {
     btn(
       "Live-Standort speichern",
       async () => {
-        const u = url.value.trim();
+        const roh = url.value.trim();
+        const u = roh && !/^\w+:\/\//.test(roh) ? "https://" + roh : roh;
         if (u && !/^https?:\/\/[^\s|]+$/.test(u)) return toast("Bitte eine gültige Adresse eingeben (beginnt mit https://).", true);
         if (on.checked && !u) return toast("Bitte zuerst die Webhook-Adresse eingeben.", true);
         const n = name.value.replace(/[|"\\]/g, "").replace(/\s+/g, " ").trim().slice(0, 39);
@@ -1593,6 +1621,7 @@ function pageContent() {
   if (p === "messages") return pageMessages();
   if (p === "nodes") return pageNodes();
   if (p === "channels") return pageChannels();
+  if (p === "mqtt") return mqttSeite({ state, weg: "wlan", btn, grid, toast, withEdit, kiraSend, kiraSpeichern });
   if (p === "cfg:power") return el("div", {}, grid(kiraBoxes().energyBox), pageConfig("power"));
   if (p === "cfg:position") return el("div", {}, pageConfig("position"), grid(festerStandortBox({ state, toast, renderSoon }), liveBox(), wifiLocBox()));
   if (p === "cfg:device") return el("div", {}, grid(ledBox()), pageConfig("device"));
@@ -1684,9 +1713,9 @@ function render(hintergrund = false) {
     kids.push(infoRow());
     // Am Handy eine Auswahlliste statt 17 Knöpfen
     const pick = el("select", { class: "form-select mb-3 d-md-none", "aria-label": "Bereich wählen", onchange: (e) => go(e.target.value) });
-    for (const pg of PAGES) pick.append(el("option", { value: pg.id, selected: state.page === pg.id ? "" : null }, pg.title + (pg.id === "messages" && state.unread ? ` (${state.unread} neu)` : "")));
+    for (const pg of PAGES.filter((x) => !x.wenn || x.wenn())) pick.append(el("option", { value: pg.id, selected: state.page === pg.id ? "" : null }, pg.title + (pg.id === "messages" && state.unread ? ` (${state.unread} neu)` : "")));
     const nav = el("ul", { class: "nav nav-pills flex-wrap gap-1 mb-3 d-none d-md-flex" });
-    for (const pg of PAGES)
+    for (const pg of PAGES.filter((x) => !x.wenn || x.wenn()))
       nav.append(
         el(
           "li",

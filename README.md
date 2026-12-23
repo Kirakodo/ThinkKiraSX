@@ -2,7 +2,7 @@
 
 Eigene Firmware für das **LoRa V4 Kit** (Meshnology, = Heltec WiFi LoRa 32 V4, SX1262 + ESP32-S3, OLED 128×64).
 
-> **Stand: v0.8.11 (23.12.2026).** Neu: Box „Fester Standort“ im Konfigurator: Koordinaten eintragen, weil das SX kein GPS hat. Ältere Versionen: [Versionen](#versionen).
+> **Stand: v0.8.12 (23.12.2026).** Neu: MQTT im Konfigurator: Server, Senden, Holen und Kanäle einzeln wählbar. Ältere Versionen: [Versionen](#versionen).
 
 Basiert auf [ThinkKiraM5](https://github.com/Kirakodo/ThinkKiraM5) (Meshtastic-Fork), angepasst an das V4-Board. Ohne GPS: Einen festen Standort trägst du im Konfigurator unter „Standort“ ein.
 
@@ -20,6 +20,7 @@ Basiert auf [ThinkKiraM5](https://github.com/Kirakodo/ThinkKiraM5) (Meshtastic-F
 - **Anzeige:** Seiten Start, Nachrichten, Knoten, Status, Einstellungen. Statuszeile mit Uhrzeit, Akku, WLAN, Funk. Bildschirmschoner mit Uhr. Deutsch oder Englisch.
 - **Energie:** Normal oder Sparen (Schlafmodus, Funk und Taste wecken). Hinweis bei schwachem Akku, LED-Hinweise.
 - **WLAN-Modus:** Normal (verbindet sich mit deinem WLAN), **Access Point** (eigenes WLAN ohne Router, Konfigurator dann unter https://192.168.4.1) oder **Expander** (gibt das Internet deines WLANs über ein eigenes WLAN weiter, z. B. im Garten, gemächliches Tempo). Name und Passwort im Konfigurator (Vorgabe „ThinkKira-xxxx“ / „thinkkira“, bitte ändern). Am Gerät: Einstellungen → WLAN-Modus.
+- **MQTT:** eigener oder öffentlicher Server, im Konfigurator einzeln wählbar, was gesendet (Standort, Akku, Name, Nachrichten, Daten anderer Geräte) und was geholt wird (Uhrzeit, Nachrichten, Standorte), je Kanal an oder aus. Läuft über WLAN.
 - **Update per WLAN:** am Gerät „Update suchen“. Mit WLAN prüft es auch selbst alle 12 h. Schlägt es fehl, läuft die alte Version weiter.
 - **Mesh-Nummer:** Unter „Sicherheit“ gibt „Neue Mesh-Nummer“ dem Gerät eine eigene, neue Nummer, falls zwei Geräte dieselbe haben. Eine Sicherung überträgt den Schlüssel nur auf das Gerät zurück, von dem sie stammt.
 - **Webseite (devsven.de):** Loader, Konfigurator (USB, Bluetooth, WLAN) und Designer.
@@ -59,6 +60,7 @@ Ein Programm für alle ThinkKira-Geräte: [ThinkKira](https://github.com/Kirakod
 | Version | Inhalt |
 |---|---|
 | 0.8.10 | Knopf „Neue Mesh-Nummer“ (Sicherheit), Sicherungen kopieren den Schlüssel nicht mehr auf ein anderes Gerät |
+| 0.8.12 | MQTT im Konfigurator: Server, Senden, Holen und Kanäle einzeln wählbar |
 | 0.8.11 | Box „Fester Standort“ im Konfigurator: Koordinaten eintragen, weil das SX kein GPS hat |
 | 0.8.9 | Konfigurator zeigt nur noch, was das SX kann, Schalter für Geräte-Telemetrie |
 | 0.8.8 | Eingaben im Konfigurator bleiben gespeichert |
