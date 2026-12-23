@@ -2,7 +2,7 @@
 
 Eigene Firmware für das **LoRa V4 Kit** (Meshnology, = Heltec WiFi LoRa 32 V4, SX1262 + ESP32-S3, OLED 128×64).
 
-> **Stand: v0.8.13 (24.12.2026).** Neu: Live-Standort bleibt auch nach einem Neustart an, bis du ihn ausschaltest. MQTT im Konfigurator: Server, Senden, Holen und Kanäle einzeln wählbar. Ältere Versionen: [Versionen](#versionen).
+> **Stand: v0.8.13 (24.12.2026).** Neu: Live-Standort bleibt auch nach einem Neustart an, bis du ihn ausschaltest. Meldet sich beim Einschalten einmal bei der Live-Seite, auch ohne Position. MQTT im Konfigurator: Server, Senden, Holen und Kanäle einzeln wählbar. Ältere Versionen: [Versionen](#versionen).
 
 Basiert auf [ThinkKiraM5](https://github.com/Kirakodo/ThinkKiraM5) (Meshtastic-Fork), angepasst an das V4-Board. Ohne GPS: Einen festen Standort trägst du im Konfigurator unter „Standort“ ein.
 
@@ -60,7 +60,7 @@ Ein Programm für alle ThinkKira-Geräte: [ThinkKira](https://github.com/Kirakod
 | Version | Inhalt |
 |---|---|
 | 0.8.10 | Knopf „Neue Mesh-Nummer“ (Sicherheit), Sicherungen kopieren den Schlüssel nicht mehr auf ein anderes Gerät |
-| 0.8.13 | Live-Standort bleibt auch nach einem Neustart an, bis du ihn ausschaltest |
+| 0.8.13 | Live-Standort bleibt auch nach einem Neustart an, bis du ihn ausschaltest. Meldet sich beim Einschalten einmal bei der Live-Seite, auch ohne Position. Behoben: Die Geräte-Info im Konfigurator zeigt die ThinkKira-Version statt der Meshtastic-Nummer |
 | 0.8.12 | MQTT im Konfigurator: Server, Senden, Holen und Kanäle einzeln wählbar |
 | 0.8.11 | Box „Fester Standort“ im Konfigurator: Koordinaten eintragen, weil das SX kein GPS hat |
 | 0.8.9 | Konfigurator zeigt nur noch, was das SX kann, Schalter für Geräte-Telemetrie |

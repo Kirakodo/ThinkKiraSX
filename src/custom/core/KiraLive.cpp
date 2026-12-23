@@ -32,7 +32,8 @@ static std::string clockText(int h, int m) // „16:05“ bzw. „4:05 PM“
 }
 
 static volatile bool busy = false; // Live-Meldung unterwegs
-static uint32_t lastTryMs = 0;
+static volatile uint32_t lastTryMs = 0;
+static volatile bool helloDone = false; // seit dem Einschalten schon einmal ohne Position gemeldet
 static std::string status = "noch nicht gesendet";
 static bool sosOn = false;      // SOS läuft: Meldungen tragen "sos":true
 static int8_t liveBefore = -1;  // Live-Zustand vor dem SOS (-1 = SOS hat Live nicht angefasst)
@@ -51,6 +52,7 @@ static constexpr uint32_t WATCH_MS = 60000, WATCH_FAST_MS = 10000;
 struct Job {
     std::string url, body;
     bool live;        // Ergebnis als Live-Status anzeigen
+    bool hello = false; // Meldung ohne Position (einmal nach dem Einschalten)
     bool get = false; // Live-Seite lesen (GET ?data=1) statt melden
     bool geo = false; // WLAN-Ortung: Antwort {"location":{"lat":…,"lng":…},"accuracy":…}
 };
@@ -376,6 +378,11 @@ static void worker(void *)
         } else if (job->get)
             watchBusy = false;
         else if (job->live) {
+            if (job->hello && !st.compare(0, 8, "gesendet")) {
+                helloDone = !sosOn || job->body.find("\"sos\":true") != std::string::npos; // SOS kam dazwischen: noch einmal
+                lastTryMs = 0; // sobald es eine Position gibt, geht sie sofort raus
+                st = "gemeldet, noch ohne GPS";
+            }
             status = st;
             busy = false;
         }
@@ -383,7 +390,7 @@ static void worker(void *)
     }
 }
 
-static bool enqueue(const char *url, const char *body, bool live, bool get = false, bool geo = false)
+static bool enqueue(const char *url, const char *body, bool live, bool get = false, bool geo = false, bool hello = false)
 {
     if (!jobs) {
         jobs = xQueueCreate(6, sizeof(Job *));
@@ -392,7 +399,7 @@ static bool enqueue(const char *url, const char *body, bool live, bool get = fal
             return false;
         }
     }
-    Job *job = new Job{url, body, live, get, geo};
+    Job *job = new Job{url, body, live, hello, get, geo};
     if (xQueueSend(jobs, &job, 0) != pdTRUE) {
         delete job;
         return false;
@@ -519,8 +526,12 @@ void liveTick()
 #if HAS_WIFI
     geoTick();
     watchTick();
-    if (!liveActive() || busy)
+    if (busy)
         return;
+    if (!liveActive()) {
+        helloDone = false;
+        return;
+    }
     uint32_t now = millis();
     if (lastTryMs && now - lastTryMs < liveIntervalMs())
         return;
@@ -528,14 +539,15 @@ void liveTick()
         status = config.network.wifi_enabled ? "WLAN nicht verbunden" : "WLAN ist aus";
         return;
     }
-    if (!localPosition.latitude_i && !localPosition.longitude_i) {
-        status = "noch keine GPS-Position";
+    const bool hello = !localPosition.latitude_i && !localPosition.longitude_i;
+    if (hello && helloDone) {
+        status = "gemeldet, noch ohne GPS";
         return;
     }
     lastTryMs = now;
     std::string b = positionJson(nullptr);
     busy = true;
-    if (!enqueue(settings().liveUrl, b.c_str(), true))
+    if (!enqueue(settings().liveUrl, b.c_str(), true, false, false, hello))
         busy = false;
 #endif
 }
@@ -550,12 +562,15 @@ std::string positionJson(const char *extra)
         if (*p != '"' && *p != '\\' && (unsigned char)*p >= 0x20)
             name[j++] = *p;
     name[j] = 0;
+    char ort[80] = ""; // Live-Seite: ohne Position fehlen die Felder, sie behält dann die letzte
+    if (extra || localPosition.latitude_i || localPosition.longitude_i)
+        snprintf(ort, sizeof(ort), "\"lat\":%.7f,\"lon\":%.7f,\"alt\":%ld,", localPosition.latitude_i * 1e-7,
+                 localPosition.longitude_i * 1e-7, (long)localPosition.altitude);
     char b[480];
     snprintf(b, sizeof(b),
-             "{\"id\":\"!%08lx\",\"name\":\"%s\",\"lat\":%.7f,\"lon\":%.7f,\"alt\":%ld,\"sats\":%u,\"fix\":%s,\"bat\":%d,"
+             "{\"id\":\"!%08lx\",\"name\":\"%s\",%s\"sats\":%u,\"fix\":%s,\"bat\":%d,"
              "\"time\":%lu,\"every\":%u,\"fw\":\"%s\",\"sos\":%s%s}",
-             (unsigned long)nodeDB->getNodeNum(), name, localPosition.latitude_i * 1e-7, localPosition.longitude_i * 1e-7,
-             (long)localPosition.altitude, gpsStatus ? (unsigned)gpsStatus->getNumSatellites() : 0u,
+             (unsigned long)nodeDB->getNodeNum(), name, ort, gpsStatus ? (unsigned)gpsStatus->getNumSatellites() : 0u,
              gpsStatus && gpsStatus->getHasLock() ? "true" : "false", powerStatus ? ThinkKira::batteryShown() : -1,
              (unsigned long)localPosition.time, (unsigned)settings().liveEvery, THINKKIRA_VERSION, sosOn ? "true" : "false",
              extra ? extra : "");
@@ -600,12 +615,12 @@ void liveSos(bool on)
         if (liveBefore < 0)
             liveBefore = s.liveOn;
         s.liveOn = 1; // nur zur Laufzeit, gespeichert wird liveSaved()
-        lastTryMs = 0; // sofort senden
+        lastTryMs = 0; // sofort senden, auch ohne Position
+        helloDone = false;
     } else {
 #if HAS_WIFI
         // Ende des SOS sofort an die Live-Seite melden, auch wenn Live danach wieder aus ist
-        if (s.liveUrl[0] && config.network.wifi_enabled && WiFi.status() == WL_CONNECTED &&
-            (localPosition.latitude_i || localPosition.longitude_i))
+        if (s.liveUrl[0] && config.network.wifi_enabled && WiFi.status() == WL_CONNECTED)
             enqueue(s.liveUrl, positionJson(nullptr).c_str(), false);
 #endif
         if (liveBefore >= 0)
