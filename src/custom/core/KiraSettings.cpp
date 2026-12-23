@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #ifdef THINKKIRA
 #include "KiraSettings.h"
+#include "KiraMqtt.h"
 #include "FSCommon.h"
 #include "SPILock.h"
 #include "configuration.h"
@@ -47,6 +48,8 @@ static void parseLine(char *s)
         current.wifiLoc = atoi(val) ? 1 : 0;
     else if (!strcmp(key, "lightoff"))
         current.lightOff = (uint8_t)(atoi(val) % 6);
+    else if (!strcmp(key, "mqttmask"))
+        current.mqttMask = (uint16_t)(atoi(val) & MQTT_ALL);
     else if (!strcmp(key, "gpsrest"))
         current.gpsRest = (uint8_t)(atoi(val) % 4);
     else if (!strcmp(key, "mapfollow"))
@@ -318,7 +321,7 @@ bool saveSettings()
              (unsigned)current.arrive);
     f.printf("mapfollow=%u\npagemig=%u\nsosmig=%u\ngpsrest=%u\nwifiloc=%u\n", (unsigned)current.mapFollow, (unsigned)current.pagesMig,
              (unsigned)current.sosMig, (unsigned)current.gpsRest, (unsigned)current.wifiLoc);
-    f.printf("lightoff=%u\n", (unsigned)current.lightOff);
+    f.printf("lightoff=%u\nmqttmask=%u\n", (unsigned)current.lightOff, (unsigned)current.mqttMask);
     f.printf("apmode=%u\napssid=%s\nappsk=%s\n", (unsigned)current.apMode, current.apSsid, current.apPsk);
     f.printf("live=%u\nliveevery=%u\nliveurl=%s\nlivename=%s\n", (unsigned)current.liveOn, (unsigned)current.liveEvery, current.liveUrl,
              current.liveName);
@@ -327,6 +330,11 @@ bool saveSettings()
 #else
     return false;
 #endif
+}
+
+uint16_t mqttMask()
+{
+    return settings().mqttMask;
 }
 
 const char *radioModeName(RadioMode m)
