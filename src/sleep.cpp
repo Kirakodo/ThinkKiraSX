@@ -15,6 +15,9 @@
 #include "error.h"
 #include "input/ButtonHelper.h"
 #include "main.h"
+#if HAS_LORA_FEM
+#include "mesh/LoRaFEMInterface.h"
+#endif
 #include "modules/StatusLEDModule.h"
 #include "sleep.h"
 #include "target_specific.h"
@@ -23,6 +26,7 @@
 #include "esp_pm.h"
 #if HAS_WIFI
 #include "mesh/wifi/WiFiAPClient.h"
+#include <WiFi.h>
 #endif
 #include "rom/rtc.h"
 #include <RadioLib.h>
@@ -251,6 +255,12 @@ void doDeepSleep(uint32_t msecToWake, bool skipPreflight = false, bool skipSaveN
     // esp_wifi_stop();
     waitEnterSleep(skipPreflight, true);
 
+#if defined(THINKKIRA) && defined(ARCH_ESP32) && HAS_WIFI
+    // ESP-IDF requires WiFi to be stopped before deep sleep; covers client, access point and expander mode
+    if (WiFi.getMode() != WIFI_OFF)
+        WiFi.mode(WIFI_OFF);
+#endif
+
 #if defined(ARCH_ESP32) && !MESHTASTIC_EXCLUDE_BLUETOOTH
     // Full shutdown of bluetooth hardware
     if (nimbleBluetooth)
@@ -338,6 +348,15 @@ void doDeepSleep(uint32_t msecToWake, bool skipPreflight = false, bool skipSaveN
     if (shouldLoraWake(msecToWake)) {
         enableLoraInterrupt();
     }
+#ifdef HELTEC_V4
+    else {
+        loraFEMInterface.setPowerOffForDeepSleep();
+    }
+    // Pads float in deep sleep unless held: keep the OLED/Vext rail and the battery divider switched off
+    digitalWrite(ADC_CTRL, !ADC_CTRL_ENABLED);
+    gpio_hold_en((gpio_num_t)ADC_CTRL);
+    gpio_hold_en((gpio_num_t)VEXT_ENABLE);
+#endif
 #ifdef BUTTON_PIN
     // Avoid leakage through button pin
     if (GPIO_IS_VALID_OUTPUT_GPIO(BUTTON_PIN)) {

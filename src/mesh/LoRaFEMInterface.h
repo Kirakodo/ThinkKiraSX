@@ -17,6 +17,7 @@ class LoRaFEMInterface
     void setTxModeEnable(void);
     void setRxModeEnable(void);
     void setRxModeEnableWhenMCUSleep(void);
+    void setPowerOffForDeepSleep(void);
     void setLnaMode(meshtastic_Config_LoRaConfig_FEM_LNA_Mode mode);
     bool isLnaEnabled(void) { return lna_enabled; }
     bool isLnaAuto(void) { return lna_auto; }
