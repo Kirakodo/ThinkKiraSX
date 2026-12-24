@@ -320,6 +320,20 @@ void LoRaFEMInterface::setRxModeEnableWhenMCUSleep(void)
 #endif
 }
 
+void LoRaFEMInterface::setPowerOffForDeepSleep(void)
+{
+#ifdef HELTEC_V4
+    releaseSleepHolds();
+    // Unheld pads float in deep sleep, and the KCT8103L board pulls CSD up: the FEM could stay powered in receive mode.
+    // init() and initDeepSleep() release the holds on the next boot.
+    for (int pin : {LORA_KCT8103L_PA_CSD, LORA_KCT8103L_PA_CTX, LORA_GC1109_PA_TX_EN, LORA_PA_POWER}) {
+        pinMode(pin, OUTPUT);
+        digitalWrite(pin, LOW);
+        gpio_hold_en((gpio_num_t)pin);
+    }
+#endif
+}
+
 void LoRaFEMInterface::setLnaMode(meshtastic_Config_LoRaConfig_FEM_LNA_Mode mode)
 {
     if (mode != meshtastic_Config_LoRaConfig_FEM_LNA_Mode_AUTO) {

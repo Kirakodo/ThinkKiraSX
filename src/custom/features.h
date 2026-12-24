@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
-#define THINKKIRA_VERSION "0.8.16"
+#define THINKKIRA_VERSION "0.8.17"
 // Modell-Kennung für Jarvis (mDNS-TXT "thinkkira", /json/report "thinkkira")
 #define THINKKIRA_MODEL "sx"
 // 1 = diese Version muss per Loader mit „Gerät vorher komplett löschen“ installiert werden (Loader hakt es dann an)

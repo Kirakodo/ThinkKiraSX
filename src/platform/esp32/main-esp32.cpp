@@ -424,7 +424,7 @@ void cpuDeepSleep(uint32_t msecToWake)
 
 #if SOC_RTCIO_HOLD_SUPPORTED
     static const uint8_t rtcGpios[] = {
-#ifndef HELTEC_VISION_MASTER_E213
+#if !defined(HELTEC_VISION_MASTER_E213) && !defined(HELTEC_V4) // V4: pin 2 is the FEM enable, held by LoRaFEMInterface
         // For this variant, >20mA leaks through the display if pin 2 held
         // Todo: check if it's safe to remove this pin for all variants
         2,
@@ -465,6 +465,10 @@ void cpuDeepSleep(uint32_t msecToWake)
         while (pin >= 0 && digitalRead(pin) == LOW && millis() - waitReleaseStart <= 3000)
             delay(10);
     }
+#ifdef THINKKIRA
+    // Contact bounce right after the release would count as a wake press and switch the device back on
+    delay(50);
+#endif
 #endif
 
     // Not needed because both of the current boards have external pullups
