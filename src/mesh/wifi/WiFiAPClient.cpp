@@ -1,3 +1,4 @@
+#include "custom/core/KiraHost.h"
 #include "custom/core/KiraMqtt.h"
 #include "custom/features.h"
 #include "UptimeClock.h"
@@ -57,7 +58,7 @@ NTPClient timeClient(ntpUDP, config.network.ntp_server);
 uint8_t wifiDisconnectReason = 0;
 
 // Stores our hostname
-char ourHost[16];
+char ourHost[32];
 
 // To replace blocking wifi connect delay with a non-blocking sleep
 static unsigned long wifiReconnectStartMillis = 0;
@@ -404,12 +405,19 @@ bool initWifi()
             wifiPsw = NULL;
 
         if (*wifiName) {
+#ifdef THINKKIRA
+            // ThinkKira: Gerätename statt „Meshtastic-abcd“, damit das Gerät im Router zu erkennen ist
+            ThinkKira::wifiHostName(owner.long_name, nodeDB->getNodeNum() & 0xffff, ourHost, sizeof(ourHost));
+#else
             uint8_t dmac[6];
             getMacAddr(dmac);
             snprintf(ourHost, sizeof(ourHost), "Meshtastic-%02x%02x", dmac[4], dmac[5]);
+#endif
 
-            WiFi.mode(WIFI_STA);
+            // Before mode(): the ESP32 core hands the hostname to the interface only while enabling it
             WiFi.setHostname(ourHost);
+            WiFi.mode(WIFI_STA);
+            LOG_INFO("WiFi hostname: %s", ourHost);
 
             if (config.network.address_mode == meshtastic_Config_NetworkConfig_AddressMode_STATIC &&
                 config.network.ipv4_config.ip != 0) {
