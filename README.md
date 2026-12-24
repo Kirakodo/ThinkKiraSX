@@ -2,7 +2,7 @@
 
 Eigene Firmware für das **LoRa V4 Kit** (Meshnology, = Heltec WiFi LoRa 32 V4, SX1262 + ESP32-S3, OLED 128×64).
 
-> **Stand: v0.8.14 (24.12.2026).** Behoben: Live-Standort sendet jetzt wirklich, auch die Position über WLAN funktioniert. Neu: Live-Standort bleibt auch nach einem Neustart an, bis du ihn ausschaltest. Meldet sich beim Einschalten einmal bei der Live-Seite, auch ohne Position. MQTT im Konfigurator: Server, Senden, Holen und Kanäle einzeln wählbar. Ältere Versionen: [Versionen](#versionen).
+> **Stand: v0.8.15 (24.12.2026).** Neu: Konsole mit `help`, `info`, `status`, `update` und mehr, im ThinkKira-Programm und in der App unter Gerät → Konsole, am USB-Kabel mit `help`. Behoben: Live-Standort sendet jetzt wirklich, auch die Position über WLAN funktioniert. Neu: Live-Standort bleibt auch nach einem Neustart an, bis du ihn ausschaltest. Meldet sich beim Einschalten einmal bei der Live-Seite, auch ohne Position. MQTT im Konfigurator: Server, Senden, Holen und Kanäle einzeln wählbar. Ältere Versionen: [Versionen](#versionen).
 
 Basiert auf [ThinkKiraM5](https://github.com/Kirakodo/ThinkKiraM5) (Meshtastic-Fork), angepasst an das V4-Board. Ohne GPS: Einen festen Standort trägst du im Konfigurator unter „Standort“ ein.
 
@@ -22,6 +22,7 @@ Basiert auf [ThinkKiraM5](https://github.com/Kirakodo/ThinkKiraM5) (Meshtastic-F
 - **WLAN-Modus:** Normal (verbindet sich mit deinem WLAN), **Access Point** (eigenes WLAN ohne Router, Konfigurator dann unter https://192.168.4.1) oder **Expander** (gibt das Internet deines WLANs über ein eigenes WLAN weiter, z. B. im Garten, gemächliches Tempo). Name und Passwort im Konfigurator (Vorgabe „ThinkKira-xxxx“ / „thinkkira“, bitte ändern). Am Gerät: Einstellungen → WLAN-Modus.
 - **MQTT:** eigener oder öffentlicher Server, im Konfigurator einzeln wählbar, was gesendet (Standort, Akku, Name, Nachrichten, Daten anderer Geräte) und was geholt wird (Uhrzeit, Nachrichten, Standorte), je Kanal an oder aus. Läuft über WLAN.
 - **Update per WLAN:** am Gerät „Update suchen“. Mit WLAN prüft es auch selbst alle 12 h. Schlägt es fehl, läuft die alte Version weiter.
+- **Konsole:** `help` zeigt alle Befehle des Geräts, dazu `info`, `status`, `version`, `update`, `neustart`, `nodes`, `funk`, `suchen`, `live`, `mqtt`, `modus`, `sprache`, `wlan`, `ap`, `ping`. Im ThinkKira-Programm und in der App unter **Gerät** → **Konsole**, am USB-Kabel (115200 Baud) mit `help`.
 - **Mesh-Nummer:** Unter „Sicherheit“ gibt „Neue Mesh-Nummer“ dem Gerät eine eigene, neue Nummer, falls zwei Geräte dieselbe haben. Eine Sicherung überträgt den Schlüssel nur auf das Gerät zurück, von dem sie stammt.
 - **Webseite (devsven.de):** Loader, Konfigurator (USB, Bluetooth, WLAN) und Designer.
 
@@ -61,6 +62,7 @@ Ein Programm für alle ThinkKira-Geräte: [ThinkKira](https://github.com/Kirakod
 |---|---|
 | 0.8.10 | Knopf „Neue Mesh-Nummer“ (Sicherheit), Sicherungen kopieren den Schlüssel nicht mehr auf ein anderes Gerät |
 | 0.8.13 | Live-Standort bleibt auch nach einem Neustart an, bis du ihn ausschaltest. Meldet sich beim Einschalten einmal bei der Live-Seite, auch ohne Position. Behoben: Die Geräte-Info im Konfigurator zeigt die ThinkKira-Version statt der Meshtastic-Nummer |
+| 0.8.15 | Konsole: `help` zeigt alle Befehle des Geräts, dazu `info`, `status`, `version`, `update`, `neustart`, `nodes`, `funk`, `suchen` und mehr, gleich über USB, Bluetooth und WLAN |
 | 0.8.14 | Behoben: Live-Standort und Position über WLAN haben am SX nichts gesendet bzw. bestimmt |
 | 0.8.12 | MQTT im Konfigurator: Server, Senden, Holen und Kanäle einzeln wählbar |
 | 0.8.11 | Box „Fester Standort“ im Konfigurator: Koordinaten eintragen, weil das SX kein GPS hat |
