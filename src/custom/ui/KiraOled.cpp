@@ -1479,9 +1479,10 @@ class OledThread : public concurrency::OSThread
             return;
         updateAutoCheck(); // mit WLAN: 10 s nach dem Verbinden, dann alle 12 h
         static uint32_t lastWifiTick = 0;
-        if (millis() - lastWifiTick >= 1000) { // gemerkte WLANs, Access Point / Expander
+        if (millis() - lastWifiTick >= 1000) { // gemerkte WLANs, Access Point / Expander, Live-Standort und WLAN-Ortung
             lastWifiTick = millis();
             wifiTick();
+            liveTick();
         }
         // SOS: Countdown, dann wiederholt senden
         if (sos == SOS_COUNT) {

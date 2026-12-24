@@ -1209,7 +1209,7 @@ function liveBox() {
   every.value = String([15, 30, 60, 120, 300, 600, 1800].includes(s.every) ? s.every : 60);
   return group(
     "Live-Standort",
-    hint("Das Gerät schickt seine Position regelmäßig per WLAN an diese Adresse. Unterwegs z. B. über einen Handy-Hotspot. Am Gerät an- und ausschalten: Einstellungen → Live-Standort. Es bleibt auch nach einem Neustart an, bis du es ausschaltest. Solange es an ist, zeigt das Gerät oben einen Punkt im Ring. Ist WLAN an, ist Bluetooth aus."),
+    hint("Das Gerät schickt seine Position regelmäßig per WLAN an diese Adresse. Unterwegs z. B. über einen Handy-Hotspot. Es bleibt auch nach einem Neustart an, bis du es ausschaltest. Ist WLAN an, ist Bluetooth aus."),
     el("div", { class: "form-check form-switch mb-2" }, on, el("label", { class: "form-check-label", for: "tk-live-on" }, "Live-Standort senden")),
     el("div", { class: "mb-2" }, el("label", { class: "form-label small mb-1", for: "tk-live-url" }, "Webhook-Adresse"), url),
     el("div", { class: "mb-2" }, el("label", { class: "form-label small mb-1", for: "tk-live-name" }, "Name auf der Karte (leer = Gerätename)"), name),
