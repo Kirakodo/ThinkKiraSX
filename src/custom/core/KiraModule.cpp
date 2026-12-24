@@ -2,6 +2,7 @@
 #ifdef THINKKIRA
 #include "KiraDiag.h"
 #include "KiraModule.h"
+#include "KiraCli.h"
 #include "main.h"
 #include "RTC.h"
 #include <algorithm>
@@ -54,7 +55,7 @@ uint32_t findSeconds()
 }
 
 // 0 aus oder nicht verbunden, 1 verbunden (WLAN), 2 läuft über Programm/App (MQTT Client Proxy)
-static unsigned mqttState()
+unsigned mqttState()
 {
 #if !MESHTASTIC_EXCLUDE_MQTT
     if (moduleConfig.mqtt.enabled && mqtt)
@@ -81,7 +82,9 @@ ProcessMessage KiraModule::handleReceived(const meshtastic_MeshPacket &mp)
 
 void KiraModule::handleLocal(char *cmd)
 {
-    if (!strcmp(cmd, "wifiscan"))
+    if (!strncmp(cmd, "c|", 2)) // Textkonsole (KiraCli.h): c|help → c|zeile\nzeile …, c|end
+        cliPort(cmd + 2, true);
+    else if (!strcmp(cmd, "wifiscan"))
         wifiScan();
     else if (!strcmp(cmd, "wifil") || !strncmp(cmd, "wifid|", 6) || !strncmp(cmd, "wifie|", 6)) {
         // gemerkte WLANs (ab 0.8.11): wifil → Wm|nr|ssid …, Wm|end|anzahl; wifid|nr löscht eins;
@@ -333,8 +336,24 @@ void KiraModule::handleLocal(char *cmd)
             rebootAtMsec = millis() + 2000;
         }
         sendMode();
-    } else
+    } else if (!cliPort(cmd, false)) // „help“ geht auch ohne c|
         reply("err|unbekannter Befehl");
+}
+
+void cliSend(const char *text)
+{
+    if (kiraModule)
+        kiraModule->reply(text);
+}
+void cliUpd(bool install, CliOut out)
+{
+    if (kiraModule)
+        kiraModule->updConsole(install, out);
+}
+void cliFind(uint32_t seconds)
+{
+    findSecs = seconds;
+    findCount++;
 }
 
 void KiraModule::handleRemote(const meshtastic_MeshPacket &mp, char *cmd)
@@ -479,6 +498,18 @@ void KiraModule::updReply(const char *state, const char *err)
     char out[200];
     snprintf(out, sizeof(out), "u|%s|%s|%s|%s", state, THINKKIRA_VERSION, updateInfo().latest.c_str(), err ? err : "");
     reply(out);
+    if (updOut) { // aus der Textkonsole gefragt
+        CliOut o = updOut;
+        if (strcmp(state, "checking") != 0)
+            updOut = nullptr;
+        cliUpdate(o, state, err);
+    }
+}
+
+void KiraModule::updConsole(bool install, CliOut out)
+{
+    updOut = out;
+    updCommand(install ? "upd|go" : "upd|check");
 }
 
 void KiraModule::updStart(const char *url)

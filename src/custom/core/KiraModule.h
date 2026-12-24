@@ -11,12 +11,14 @@
 //   "stats"             -> "s|rxGut|rxFehler|tx|weitergeleitet|pings|pongs",
 //                          je gehörtem Paket "h|<von hex>|<rssi>|<snr>|<vor s>",
 //                          je Reichweitentest "r|<nr>|<von hex>|<rssi dort>|<snr dort>|<rssi hier>|<snr hier>|<vor s>", "s|end"
+//   "c|<Befehl>"       -> Textkonsole wie am USB-Kabel (KiraCli.h): "c|zeile\nzeile …", zuletzt "c|end"
 //   "ping"              -> sendet Ping an direkte Nachbarn, Antwort kommt als "r|…"
 // Über Funk (nur zwischen ThinkKira-Geräten, direkte Nachbarn, hop_limit 0):
 //   "ping|<nr>"  -> Antwort "pong|<nr>|<rssi>|<snr>" an den Absender
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 #include <string>
+#include "KiraCli.h"
 #include "custom/features.h"
 #include "mesh/SinglePortModule.h"
 
@@ -35,13 +37,15 @@ class KiraModule : public SinglePortModule
     uint32_t statCmds = 0, statDeferred = 0, statDropped = 0;
     int32_t updTick(); // Fern-Update: Ergebnis der Suche abwarten (KiraUpdWatch)
 
+    void reply(const char *text);
+    void updConsole(bool install, CliOut out); // „update“ in der Textkonsole
+
   protected:
     ProcessMessage handleReceived(const meshtastic_MeshPacket &mp) override;
 
   private:
     void handleLocal(char *cmd);
     void handleRemote(const meshtastic_MeshPacket &mp, char *cmd);
-    void reply(const char *text);
     void sendRadio(uint32_t to, const char *text);
     void wifiScan();
     void sendStats();
@@ -54,6 +58,7 @@ class KiraModule : public SinglePortModule
     void updStart(const char *url = nullptr);
     uint8_t updWant = 0; // 1 = Ergebnis melden, 2 = danach installieren
     uint32_t updSince = 0;
+    CliOut updOut = nullptr; // Textkonsole wartet auf das Ergebnis
     uint32_t lastPongMs = 0;
     bool pingFromClient = false;
 };
