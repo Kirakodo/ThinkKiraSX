@@ -164,6 +164,7 @@ export default {
   "Live-Standort speichern": "Save live location",
   "Live-Standort gespeichert.": "Live location saved.",
   "Braucht ThinkKira 0.8.6 oder neuer.": "Needs ThinkKira 0.8.6 or newer.",
+  "Das Gerät schickt seine Position regelmäßig per WLAN an diese Adresse. Unterwegs z. B. über einen Handy-Hotspot. Es bleibt auch nach einem Neustart an, bis du es ausschaltest. Ist WLAN an, ist Bluetooth aus.": "The device regularly sends its position via Wi-Fi to this address. On the road e.g. via a phone hotspot. It stays on after a restart until you turn it off. When Wi-Fi is on, Bluetooth is off.",
   "Das Gerät schickt seine Position regelmäßig per WLAN an diese Adresse. Unterwegs z. B. über einen Handy-Hotspot. Am Gerät an- und ausschalten: Einstellungen → Live-Standort. Ist WLAN an, ist Bluetooth aus.": "The device regularly sends its position via Wi-Fi to this address. On the road e.g. via a phone hotspot. Turn on and off on the device: Settings → Live location. When Wi-Fi is on, Bluetooth is off.",
   "Webhook-Adresse": "Webhook address",
   "Senden alle": "Send every",
