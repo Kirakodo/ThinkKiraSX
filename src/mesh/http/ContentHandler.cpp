@@ -1,5 +1,8 @@
 #if !MESHTASTIC_EXCLUDE_WEBSERVER
 #include "custom/features.h"
+#ifdef THINKKIRA
+#include "custom/core/KiraPower.h"
+#endif
 #include "NodeDB.h"
 #include "PowerFSM.h"
 #include "RadioLibInterface.h"
@@ -748,7 +751,11 @@ void handleReport(HTTPRequest *req, HTTPResponse *res)
     // power (has_* / is_charging were serialized as the strings "true"/"false")
     out += ",\"power\":{";
     out += "\"battery_percent\":";
+#ifdef THINKKIRA
+    out += jsonNum(ThinkKira::batteryShown()); // gleicher Wert wie Anzeige und Live-Standort
+#else
     out += jsonNum(powerStatus->getBatteryChargePercent());
+#endif
     out += ",\"battery_voltage_mv\":";
     out += jsonNum(powerStatus->getBatteryVoltageMv());
     out += ",\"has_battery\":";

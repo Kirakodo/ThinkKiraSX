@@ -16,6 +16,9 @@
 #include <OLEDDisplay.h>
 #include <OLEDDisplayUi.h>
 #include <meshUtils.h>
+#ifdef THINKKIRA
+#include "custom/core/KiraPower.h"
+#endif
 
 #define MAGIC_USB_BATTERY_LEVEL 101
 static constexpr uint16_t TX_HISTORY_KEY_DEVICE_TELEMETRY = 0x8001;
@@ -105,7 +108,11 @@ meshtastic_Telemetry DeviceTelemetryModule::getDeviceTelemetry()
     t.variant.device_metrics.air_util_tx = airTime->utilizationTXPercent();
     t.variant.device_metrics.battery_level = (!powerStatus->getHasBattery() || powerStatus->getIsCharging())
                                                  ? MAGIC_USB_BATTERY_LEVEL
+#ifdef THINKKIRA
+                                                 : ThinkKira::batteryShown(); // gleicher Wert wie die Anzeige
+#else
                                                  : powerStatus->getBatteryChargePercent();
+#endif
     t.variant.device_metrics.channel_utilization = airTime->channelUtilizationPercent();
     // Only populate voltage when we actually have a battery reading. Previously this assigned
     // -0.001 (from -1 mV / 1000) whenever the ADC returned -1, leaking a sentinel onto the wire
