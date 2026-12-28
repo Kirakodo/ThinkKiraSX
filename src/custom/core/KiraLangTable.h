@@ -4,6 +4,7 @@
 #pragma once
 
 static const char *const KIRA_EN[][2] = {
+    {"Bitte abstecken, das schont ihn.", "Please unplug, it lasts longer."},
     {"Gerät wird gesucht", "Finding this device"},
     {"Passt GPS an: Navigation/Kompass/Karte 2 s, Bedienen 2 min, Ruhe einstellbar, Akku leer 30 min", "Adapts GPS: navigation/compass/map 2 s, in use 2 min, idle adjustable, battery low 30 min"},
     {"Webhook-Adresse fehlt: im Konfigurator unter GPS → Live-Standort eintragen.", "Webhook address missing: enter it in the configurator under GPS → Live location."},
@@ -209,6 +210,9 @@ static const char *const KIRA_EN[][2] = {
     {"Akku: keiner (USB)", "Battery: none (USB)"},
     {"Funk: zu Kira-Funk", "Radio: to Kira radio"},
     {"1 Gerät verbunden", "1 device connected"},
+    {"Akku-Hinweis: voll", "Battery hint: full"},
+    {"Akku-Hinweis: 80 %", "Battery hint: 80 %"},
+    {"Akku-Hinweis: 90 %", "Battery hint: 90 %"},
     {"SOS ohne Position", "SOS without position"},
     {"Bildschirmschoner", "Screensaver"},
     {"Karte verschieben", "Move map"},
@@ -239,6 +243,7 @@ static const char *const KIRA_EN[][2] = {
     {"Favorit entfernen", "Remove favorite"},
     {"PRG drücken = an", "Press PRG = on"},
     {"weiter halten …", "keep holding …"},
+    {"Akku-Hinweis: aus", "Battery hint: off"},
     {"Aktuell (neueste", "Up to date (latest"},
     {"Auffrischen: aus", "Refresh: off"},
     {"Auffrischen: oft", "Refresh: often"},
@@ -324,6 +329,7 @@ static const char *const KIRA_EN[][2] = {
     {"Nicht möglich", "Not possible"},
     {"Track löschen", "Delete track"},
     {"unvollständig", "incomplete"},
+    {"Akku ist voll", "Battery is full"},
     {"Menü zu groß", "Menu too large"},
     {"Watchdog (Task", "Watchdog (task"},
     {"Ich an %s (%s)", "Me to %s (%s)"},
@@ -491,6 +497,7 @@ static const char *const KIRA_EN[][2] = {
     {"Ich (%s)", "Me (%s)"},
     {"Sehr gut", "Very good"},
     {"Expander", "Expander"},
+    {"Akku hat", "Battery at"},
     {"Absturz", "Crash"},
     {"Adresse", "Address"},
     {"An alle", "To all"},

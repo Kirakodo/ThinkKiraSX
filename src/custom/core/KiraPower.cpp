@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #ifdef THINKKIRA
 #include "KiraPower.h"
+#include "KiraCharge.h"
 #include "KiraLive.h"
 #include "KiraSettings.h"
 #include "KiraGps.h"
@@ -117,6 +118,53 @@ void noteActivity()
     lastActive = millis() | 1;
 }
 
+bool onPower()
+{
+    if (!powerStatus)
+        return false;
+#ifdef EXT_PWR_DETECT
+    return powerStatus->getHasUSB();
+#else
+    static ChargeDetector charge;
+    return charge.update(millis(), powerStatus->getHasBattery() ? powerStatus->getBatteryVoltageMv() : 0);
+#endif
+}
+
+// Die Geräte können das Laden nicht selbst stoppen (Ladechip fest verdrahtet), sie können nur Bescheid sagen
+bool takeBatteryHint()
+{
+    static uint32_t since = 0, offSince = 0;
+    static bool done = false;
+    static const uint8_t LIMIT[] = {0, 80, 90, 100};
+    if (!onPower()) {
+        since = 0;
+        if (!offSince)
+            offSince = millis() | 1;
+        else if (Throttle::hasElapsed(offSince, 60 * 1000))
+            done = false; // abgesteckt: beim nächsten Laden wieder melden
+        return false;
+    }
+    offSince = 0;
+    const uint8_t limit = LIMIT[settings().battNote % 4];
+    if (!limit || done || batteryPercent() < limit) {
+        since = 0;
+        return false;
+    }
+    if (!since)
+        since = millis() | 1;
+    else if (Throttle::hasElapsed(since, 60 * 1000)) {
+        done = true;
+        return true;
+    }
+    return false;
+}
+
+const char *battNoteName(uint8_t n)
+{
+    static const char *const N[] = {"aus", "80 %", "90 %", "voll"};
+    return N[n % 4];
+}
+
 // Akku-Anzeige. Die Meshtastic-Tabelle setzt 100 % erst bei 4,20 V; ein voll geladener Akku liegt nach Ladeende
 // (und unter Last: Licht, Funk, GPS) eher bei 4,08–4,15 V. Bis 0.8.12 wurde nur der Bereich über 80 % gestreckt
 // (doppelt so schnell): die Anzeige fiel nach dem Abstecken in kurzer Zeit von 100 auf 70–80 %.
@@ -133,7 +181,7 @@ int batteryPercent()
     static int peakMv = 0, shown = -1;
     static bool full = false;
     int mv = powerStatus->getBatteryVoltageMv();
-    const bool usb = powerStatus->getHasUSB();
+    const bool usb = onPower();
     if (!usb || mv < 4000) {
         full = false;
         sinceMs = 0;
@@ -219,7 +267,7 @@ int batteryRate10()
     static uint32_t unplugMs = 0, startMs = 0;
     static int startPct = -1;
     const int pct = batteryPercent();
-    if (pct < 0 || !powerStatus || powerStatus->getHasUSB()) {
+    if (pct < 0 || onPower()) {
         unplugMs = startMs = 0;
         startPct = -1;
         return -1;
@@ -277,12 +325,12 @@ static uint32_t gpsIntervalBase(uint32_t configuredMs)
         return configuredMs;
     const uint8_t r = settings().gpsRest % 4;
     if (r == 3) { // „immer an“ gilt auch beim Laden und Bedienen (nur bei fast leerem Akku nicht)
-        if (!(powerStatus && powerStatus->getHasBattery() && !powerStatus->getHasUSB() && powerStatus->getBatteryChargePercent() <= 15)) {
+        if (!(powerStatus && powerStatus->getHasBattery() && !onPower() && powerStatus->getBatteryChargePercent() <= 15)) {
             state = "Ruhe: GPS immer an";
             return gpsRestMs(r);
         }
     }
-    if (powerStatus && powerStatus->getIsCharging()) {
+    if (onPower()) {
         state = "Lädt: GPS alle 30 s";
         return 30 * 1000;
     }

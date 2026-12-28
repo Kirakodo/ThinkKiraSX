@@ -99,6 +99,7 @@ async function connect(kind, port = null) {
     state.messages = [];
     state.unread = 0;
     state.kira = null;
+    state.battNote = undefined;
     state.energy = null;
     state.sos = null;
     state.sosX = null;
@@ -485,6 +486,12 @@ function onKiraPacket(p) {
     renderSoon();
     return;
   }
+  if (kind === "bn") {
+    // Akku-Hinweis: bn|n (0 aus, 1 80 %, 2 90 %, 3 voll)
+    state.battNote = +a;
+    renderSoon();
+    return;
+  }
   if (kind === "E") {
     state.energy = { profile: +a, battery: +b, charging: rest[0] === "1", gpsRest: rest[1] === undefined ? null : +rest[1], rate: rest[2] === undefined ? -1 : +rest[2] };
     renderSoon();
@@ -531,6 +538,7 @@ function onKiraPacket(p) {
     }
     if (versionAtLeastK("0.8.14") && !state.wifiLoc) kiraSend("wifiloc");
     if (versionAtLeastK("0.8.26") && !state.led) kiraSend("led");
+    if (versionAtLeastK("0.8.19") && state.battNote === undefined) kiraSend("battnote");
     renderSoon();
     return;
   }
@@ -1356,6 +1364,25 @@ function sosBox() {
   );
 }
 
+// Hinweis „bitte abstecken“ beim Laden (ab 0.8.19), am Gerät: Energie → Akku-Hinweis
+function akkuHinweis() {
+  if (state.battNote === undefined) return state.kira && !versionAtLeastK("0.8.19") ? hint("Akku-Hinweis: braucht ThinkKira 0.8.19 oder neuer.") : null;
+  const s = el("select", { id: "tk-akku-hinweis", class: "form-select form-select-sm" });
+  for (const [v, t] of [[1, "bei 80 %"], [2, "bei 90 %"], [3, "wenn der Akku voll ist"], [0, "aus"]]) s.append(el("option", { value: String(v) }, t));
+  s.value = String(state.battNote);
+  s.addEventListener("change", async () => {
+    if (await kiraSpeichern("battnote|" + s.value)) toast("Gespeichert.");
+  });
+  return el(
+    "div",
+    {},
+    el("hr", { class: "my-2" }),
+    el("label", { class: "form-label small mb-1", for: s.id }, "Beim Laden „bitte abstecken“ zeigen"),
+    s,
+    hint("Das Gerät kann das Laden nicht selbst stoppen, es sagt nur Bescheid. Automatisch geht es mit einer schaltbaren Steckdose und der „Ladestation“ in Home Assistant."),
+  );
+}
+
 function kiraBoxes() {
   const k = state.kira;
   // Funkmodus
@@ -1455,6 +1482,7 @@ function kiraBoxes() {
     en && en.battery >= 0 ? el("div", { class: "small mb-2" }, `Akku ${en.battery} %${en.charging ? " (lädt)" : ""}`) : hint(k ? "Kein Akku erkannt." : "Gerät verbinden."),
     en && en.rate > 0 ? el("div", { class: "small mb-2" }, `Verbrauch ${(en.rate / 10).toFixed(1).replace(".", ",")} %/h – noch ca. ${Math.round((en.battery * 10) / en.rate)} h`) : null,
     hint("Sparen (Schlafmodus zwischen Funk und Tastendruck) stellst du am Gerät unter Einstellungen → Energie oder unten mit „Stromsparmodus“ ein."),
+    akkuHinweis(),
   );
   return { modeBox, statBox, rangeBox, energyBox, bootBox };
 }

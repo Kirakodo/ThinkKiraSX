@@ -761,9 +761,15 @@ void handleReport(HTTPRequest *req, HTTPResponse *res)
     out += ",\"has_battery\":";
     out += jsonEscape(BoolToString(powerStatus->getHasBattery()));
     out += ",\"has_usb\":";
+#ifdef THINKKIRA
+    out += jsonEscape(BoolToString(ThinkKira::onPower()));
+    out += ",\"is_charging\":";
+    out += jsonEscape(BoolToString(powerStatus->getHasBattery() && ThinkKira::onPower()));
+#else
     out += jsonEscape(BoolToString(powerStatus->getHasUSB()));
     out += ",\"is_charging\":";
     out += jsonEscape(BoolToString(powerStatus->getIsCharging()));
+#endif
     out += "}";
 
     // radio

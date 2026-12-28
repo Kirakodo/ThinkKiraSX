@@ -287,6 +287,14 @@ void KiraModule::handleLocal(char *cmd)
         reply(("AP|" + std::to_string(settings().apMode) + "|" + apSsid() + "|" + apStatus()).c_str());
     }
     // led / led|an|maske|herzschlag: LED-Einstellungen (ab 0.8.26) → LD|an|maske|herzschlag
+    // battnote / battnote|n: Hinweis „bitte abstecken“ (0 aus, 1 80 %, 2 90 %, 3 voll) → bn|n
+    else if (!strcmp(cmd, "battnote") || !strncmp(cmd, "battnote|", 9)) {
+        if (cmd[8] == '|') {
+            settings().battNote = (uint8_t)(atoi(cmd + 9) % 4);
+            saveSettings();
+        }
+        reply(("bn|" + std::to_string(settings().battNote)).c_str());
+    }
     // mqtt / mqtt|maske: Auswahl für MQTT (KiraMqtt.h) → mq|maske|verbunden (0 nein, 1 direkt per WLAN, 2 über Programm/App)
     else if (!strcmp(cmd, "mqtt") || !strncmp(cmd, "mqtt|", 5)) {
         if (cmd[4] == '|') {
@@ -633,7 +641,7 @@ void KiraModule::sendMode()
     // Energie: E|profil (255 = eigene)|akku %|lädt
     // ab 0.8.13: |GPS in Ruhe (0 2 min, 1 5 min, 2 15 min, 3 immer an); ab 0.8.16: |Verbrauch 0,1 %/h (-1 unbekannt)
     snprintf(out, sizeof(out), "E|%u|%d|%d|%u|%d", (unsigned)currentProfile(), powerStatus ? ThinkKira::batteryShown() : -1,
-             powerStatus && powerStatus->getIsCharging() ? 1 : 0, (unsigned)(settings().gpsRest % 4), ThinkKira::batteryRate10());
+             ThinkKira::onPower() ? 1 : 0, (unsigned)(settings().gpsRest % 4), ThinkKira::batteryRate10());
     reply(out);
     // Laufzeit und Grund des letzten Neustarts: B|grund|sekunden|freier Speicher (KB)
 #ifdef ARCH_ESP32
@@ -680,7 +688,7 @@ void KiraModule::sendInfo()
              (unsigned long)(i.appSlot / 1024), (unsigned long)(i.fsUsed / 1024), (unsigned)i.psramEfuseMB,
              (unsigned long)(i.psramUsable / 1024), (unsigned long)(i.heapFree / 1024),
              powerStatus ? (int)ThinkKira::batteryShown() : -1, powerStatus ? powerStatus->getBatteryVoltageMv() : -1,
-             powerStatus && powerStatus->getHasUSB() ? 1 : 0);
+             ThinkKira::onPower() ? 1 : 0);
     reply(out);
     snprintf(out, sizeof(out), "f|%lu", (unsigned long)(i.fsTotal / 1024));
     reply(out);

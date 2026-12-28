@@ -265,7 +265,7 @@ static void status(CliOut out)
         const unsigned pct = batteryShown();
 #endif
         row(out, L("Akku", "Battery"), "%u %%, %d.%02d V%s", pct, mv / 1000, mv % 1000 / 10,
-            powerStatus->getIsCharging() ? L(", lädt", ", charging") : powerStatus->getHasUSB() ? L(", am USB", ", on USB") : "");
+            onPower() ? L(", lädt", ", charging") : "");
     } else
         row(out, L("Akku", "Battery"), "%s", L("keiner, Strom über USB", "none, USB power"));
     row(out, L("Energie", "Power"), "%s", profileName(currentProfile()));

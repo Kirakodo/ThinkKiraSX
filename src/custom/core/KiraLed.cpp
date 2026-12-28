@@ -63,7 +63,7 @@ void ledTick(bool sosActive, bool tracking)
         blink(1, 40);
     }
     const int bat = batteryPercent();
-    if (bat >= 0 && bat < 15 && powerStatus && !powerStatus->getHasUSB() && on(LED_LOWBAT) && now - batAt >= 10000) {
+    if (bat >= 0 && bat < 15 && !onPower() && on(LED_LOWBAT) && now - batAt >= 10000) {
         batAt = now;
         blink(1, 40);
     }
