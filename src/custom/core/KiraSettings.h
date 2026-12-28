@@ -37,6 +37,7 @@ struct Settings {
     uint8_t wifiLoc = 0;   // ab 0.8.14: ohne GPS über WLAN orten (beacondb.net), Standard aus
     uint8_t lightOff = 0;  // Licht aus nach (ab 0.8.17): 0 Automatik, 1 1 min, 2 2 min, 3 5 min, 4 10 min, 5 nie
     uint8_t gpsRest = 1;   // Automatik, GPS in Ruhe: 0 alle 2 min, 1 alle 5 min (ab 0.8.13), 2 alle 15 min, 3 immer an
+    uint8_t battNote = 3;  // Hinweis „bitte abstecken“ beim Laden: 0 aus, 1 bei 80 %, 2 bei 90 %, 3 wenn voll
     // SOS: Countdown (s), Wiederholung (s), Kanal, Text vor der Position
     uint8_t sosDelay = 5;
     uint16_t sosRepeat = 30; // ab 0.8.9 Vorgabe 30 s (kürzester erlaubter Wert)

@@ -20,6 +20,9 @@ void autoProfileDefault();           // einmalig: Automatik als Standard (nicht 
 uint32_t gpsRestMs(uint8_t r);      // Automatik: GPS-Takt in Ruhe je Einstellung gpsRest
 const char *gpsRestName(uint8_t r); // „alle 5 min“ …
 const char *autoState();             // Automatik: was gerade gilt, z. B. "Kompass/Navigation: GPS alle 2 s"
+bool onPower();                      // hängt am Strom: M5 über den USB-Pin, SX am Spannungsverlauf (KiraCharge.h)
+bool takeBatteryHint();              // einmal je Ladevorgang true: Akku hat die Schwelle erreicht, „bitte abstecken“ zeigen
+const char *battNoteName(uint8_t n); // „aus“, „80 %“, „90 %“, „voll“
 void batteryTick();                  // regelmäßig aus der Oberfläche: Akku-Anzeige und Verbrauch weiterrechnen
 int batteryRate10();                 // Verbrauch in 0,1 %/h (ab 15 min nach Abstecken, Wert nach 1 h), -1 = noch unbekannt
 int batteryPercent();                // Akku für die Anzeige: oben gestreckt, am USB nach Ladeende 100 %; -1 = kein Akku

@@ -14,6 +14,7 @@
 #include "configuration.h"
 #include "custom/core/KiraMessages.h"
 #include "custom/core/KiraModule.h"
+#include "custom/core/KiraPower.h"
 #include "custom/core/KiraRadio.h"
 #include "custom/core/KiraSettings.h"
 #include "custom/core/KiraUpdate.h"
@@ -23,6 +24,7 @@
 #include "custom/core/KiraWifi.h"
 #include "PowerFSM.h"
 #include "custom/features.h"
+#include "mesh/Throttle.h"
 #include "main.h"
 #include "modules/NodeInfoModule.h"
 #include <Arduino.h>
@@ -200,14 +202,6 @@ static int nodeCount() // ohne uns selbst
 static meshtastic_NodeInfoLite *nodeAt(int i) // 0 = zuletzt gehört (ohne uns)
 {
     return nodeDB ? nodeDB->getMeshNodeByIndex(i + 1) : nullptr;
-}
-
-static int batteryPercent() // -1 = kein Akku (USB)
-{
-    if (!powerStatus || !powerStatus->getHasBattery())
-        return -1;
-    int p = powerStatus->getBatteryChargePercent();
-    return p > 100 ? 100 : p;
 }
 
 static float batteryVolts()
@@ -1172,6 +1166,12 @@ static void openPageMenu()
                                bool save = config.power.is_power_saving;
                                e.items.push_back({std::string(save ? "" : "* ") + "Normal", []() { setSaving(false); }});
                                e.items.push_back({std::string(save ? "* " : "") + "Sparen (Schlaf)", []() { setSaving(true); }});
+                               e.items.push_back({std::string("Akku-Hinweis: ") + battNoteName(settings().battNote), []() {
+                                                      settings().battNote = (settings().battNote + 1) % 4;
+                                                      saveSettings();
+                                                      menus.back().items.back().label = std::string("Akku-Hinweis: ") + battNoteName(settings().battNote);
+                                                      lastDraw = 0;
+                                                  }});
                                pushMenu(e);
                            }});
         m.items.push_back({english() ? "Sprache: Deutsch" : "Sprache: English", []() {
@@ -1510,7 +1510,7 @@ class OledThread : public concurrency::OSThread
         static uint32_t lastLowWarn = 0;
         static int lastLowLevel = 101;
         int bat = batteryPercent();
-        bool usb = powerStatus && powerStatus->getHasUSB();
+        bool usb = onPower();
         if (bat >= 0 && !usb && bat <= 15) {
             int level = bat <= 5 ? 5 : 15;
             if (level < lastLowLevel || millis() - lastLowWarn > 600000UL) {
@@ -1522,6 +1522,19 @@ class OledThread : public concurrency::OSThread
             }
         } else if (bat > 20 || usb) {
             lastLowLevel = 101;
+        }
+        // Akku hat beim Laden die gewählte Schwelle erreicht: einmal je Ladevorgang sagen
+        static uint32_t battHintAt = 0;
+        if (Throttle::hasElapsed(battHintAt, 5000)) {
+            battHintAt = millis();
+            if (takeBatteryHint()) {
+                char t[80];
+                if (bat >= 100)
+                    snprintf(t, sizeof(t), "Akku ist voll. Bitte abstecken, das schont ihn.");
+                else
+                    snprintf(t, sizeof(t), "Akku hat %d %%. Bitte abstecken, das schont ihn.", bat);
+                message(t, 30000);
+            }
         }
         if (sigOn) { // Signalanzeige: Bildschirm bleibt an, zweimal pro Sekunde messen
             wake();
